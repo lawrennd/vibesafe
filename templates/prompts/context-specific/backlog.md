@@ -188,6 +188,18 @@ Changed to In Progress as implementation has started.
 
 **Why?** Don't create implementation tasks until the design is approved. This avoids wasted effort if the CIP changes or is rejected.
 
+### 8. Backlog Location (CIP-001B)
+
+*Rule*: Put a task on the branch where its work happens.
+
+| Situation | Where the task lives |
+|---|---|
+| CIP accepted and implementation starting now | The CIP's work branch (its `branch` field), created after the fork |
+| CIP accepted but work deferred | Default branch, so the plan is recorded; the work branch inherits it at fork time |
+| Standalone task (bug, chore) with no CIP work branch | Default branch, committed before the fix begins |
+
+Once a task is on a CIP's work branch, update its status there, not on the default branch. The validator counts tasks found on either the current checkout or the CIP's declared branch.
+
 ## Task Template Structure
 
 Each task should include these sections:
