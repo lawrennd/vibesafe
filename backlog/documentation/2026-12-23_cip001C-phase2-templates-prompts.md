@@ -1,14 +1,14 @@
 ---
-id: "2026-12-23_cip001B-phase2-templates-prompts"
-title: "CIP-001B Phase 2: CIP template branch field and canonical prompt rules"
+id: "2026-12-23_cip001C-phase2-templates-prompts"
+title: "CIP-001C Phase 2: CIP template branch field and canonical prompt rules"
 status: "Completed"
 priority: "High"
 created: "2026-12-23"
 last_updated: "2026-12-23"
 category: "documentation"
-related_cips: ["001B"]
+related_cips: ["001C"]
 owner: "Neil Lawrence"
-dependencies: ["2026-12-23_cip001B-phase1-validator-branch"]
+dependencies: ["2026-12-23_cip001C-phase1-validator-branch"]
 tags:
   - backlog
   - prompts
@@ -16,13 +16,13 @@ tags:
   - branches
 ---
 
-# Task: CIP-001B Phase 2 — Templates and agent prompts
+# Task: CIP-001C Phase 2 — Templates and agent prompts
 
 > Backlog tasks execute CIP HOW. Linked via `related_cips`.
 
 ## Description
 
-Put the CIP-001B lifecycle where every assistant sees it, via the canonical sources only.
+Put the CIP-001C lifecycle where every assistant sees it, via the canonical sources only.
 
 ## Acceptance Criteria
 
@@ -36,12 +36,12 @@ Put the CIP-001B lifecycle where every assistant sees it, via the canonical sour
 
 ## Related
 
-- CIP: 001B; REQ-0012, REQ-0013
+- CIP: 001C; REQ-0012, REQ-0013
 
 ## Progress Updates
 
 ### 2026-12-23
-Task created at Ready on the CIP-001B work branch after acceptance.
+Task created at Ready on the CIP-001C work branch after acceptance.
 
 ### 2026-12-23
 Completed. CIP prompt gains "4a. Committing Is Not a Status Change" and "5. CIP Work Branches" (lifecycle, freeze exceptions, one session per branch); breakpoint 2 now forks the branch before creating tasks. Backlog prompt gains "8. Backlog Location". General prompt gains a branch check under "Before Making Changes", "9. Branches, Worktrees and Sessions" (default vs PR table, merge-not-rebase, session start/end) and a Quick Reference row. Platform files regenerated with the local installer and checked on all four platforms (generated files are gitignored in this repo). pytest 259 passed; bats 46/46.

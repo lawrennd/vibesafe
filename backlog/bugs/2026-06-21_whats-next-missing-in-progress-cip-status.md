@@ -7,7 +7,7 @@ id: 2026-06-21_whats-next-missing-in-progress-cip-status
 last_updated: '2026-12-23'
 owner: 'Neil Lawrence'
 priority: High
-related_cips: ['001B']
+related_cips: ['001C']
 status: Completed
 tags:
 - backlog
@@ -100,7 +100,7 @@ about whether the five-status or four-status model is intended.
 
 ### 2026-12-23
 
-Decision: **Option B** (adopt "In Progress"), settled by accepting CIP-001B, whose Phase 0 requires the In Progress bucket; the structure validator already allowed `In Progress`, `Rejected` and `Deferred` for CIPs. Fixed on branch `cip001B-cip-owned-work-branches`:
+Decision: **Option B** (adopt "In Progress"), settled by accepting CIP-001C, whose Phase 0 requires the In Progress bucket; the structure validator already allowed `In Progress`, `Rejected` and `Deferred` for CIPs. Fixed on branch `cip001C-cip-owned-work-branches`:
 
 - `scan_cips()` initialises a bucket for every validator-allowed CIP status and normalises with `normalize_status()`
 - No-frontmatter fallback reads the last ticked box in `## Status` and handles multi-word statuses

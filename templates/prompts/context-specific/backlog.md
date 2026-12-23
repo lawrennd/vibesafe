@@ -188,7 +188,7 @@ Changed to In Progress as implementation has started.
 
 **Why?** Don't create implementation tasks until the design is approved. This avoids wasted effort if the CIP changes or is rejected.
 
-### 8. Backlog Location (CIP-001B)
+### 8. Backlog Location (CIP-001C)
 
 *Rule*: Put a task on the branch where its work happens.
 

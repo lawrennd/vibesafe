@@ -166,7 +166,7 @@ Once the CIP has a work branch (section 5), create the tasks for work starting n
 
 Acceptance is a human decision, recorded in its own commit.
 
-### 5. CIP Work Branches (CIP-001B)
+### 5. CIP Work Branches (CIP-001C)
 
 *Rule*: Accepted CIPs are implemented on their own branch, named after the CIP. The default-branch copy of the CIP is a frozen landmark.
 
