@@ -140,6 +140,11 @@ alwaysApply: true
     return rule_content
 
 
+# Markdown files the installer places in tenets/ that are not tenets. The
+# template in particular must not become an always-applied rule.
+NOT_TENETS = {"README.md", "tenet_template.md", "vibesafe-tenets.md"}
+
+
 def generate_cursor_rules_from_tenets(tenets_directory, output_directory):
     """Generate cursor rules from project tenets."""
     from pathlib import Path
@@ -152,7 +157,7 @@ def generate_cursor_rules_from_tenets(tenets_directory, output_directory):
     
     # Find all tenet files recursively
     for tenet_file in tenets_dir.rglob("*.md"):
-        if tenet_file.name == "README.md":
+        if tenet_file.name in NOT_TENETS:
             continue
             
         # Extract tenet ID from filename or content
