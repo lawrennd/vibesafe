@@ -391,6 +391,83 @@ def _backlog_cip_refs_on_branch(root_dir: str, branch: str) -> set:
     return refs
 
 
+def _remote_default_ref(root_dir: str) -> Optional[Tuple[str, str]]:
+    """Return ``(full_ref, short_name)`` for the already-fetched remote default branch, or None.
+
+    Never touches the network: checks ``refs/remotes/origin/HEAD`` first, then a fetched
+    ``refs/remotes/origin/main`` or ``refs/remotes/origin/master``.
+    """
+    head = _git_output(root_dir, 'symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD')
+    if head and head.strip():
+        short = head.strip()
+        full = f'refs/remotes/{short}'
+        if _git_output(root_dir, 'rev-parse', '--verify', '--quiet', full) is not None:
+            return full, short
+    for candidate in ('main', 'master'):
+        full = f'refs/remotes/origin/{candidate}'
+        if _git_output(root_dir, 'rev-parse', '--verify', '--quiet', full) is not None:
+            return full, f'origin/{candidate}'
+    return None
+
+
+def _normalize_cip_id(raw) -> str:
+    cid = str(raw or '').strip()
+    if cid.isdigit():
+        cid = cid.zfill(4)
+    return cid.upper()
+
+
+def check_cip_number_collisions(root_dir: str, result) -> None:
+    """Warn when a local CIP id also exists on ``origin/<default>`` with a different title (CIP-001C).
+
+    Reads only the already-fetched remote-tracking ref; never runs ``git fetch`` and
+    skips silently when no remote default ref exists locally.
+    """
+    remote_info = _remote_default_ref(root_dir)
+    if not remote_info:
+        return
+    remote_ref, short_ref = remote_info
+    listing = _git_output(root_dir, 'ls-tree', '-r', '--name-only', remote_ref, '--', 'cip/')
+    if not listing:
+        return
+
+    pattern = re.compile(COMPONENT_SPECS['cip']['pattern'])
+    excluded = {'readme.md', 'cip_template.md', 'index.md'}
+    remote_titles: Dict[str, str] = {}
+    for path in listing.splitlines():
+        base = os.path.basename(path)
+        if base.lower() in excluded or not pattern.match(base):
+            continue
+        text = _git_output(root_dir, 'show', f'{remote_ref}:{path}')
+        if not text:
+            continue
+        try:
+            metadata = frontmatter.loads(text).metadata
+        except Exception:
+            continue
+        cid = _normalize_cip_id(metadata.get('id'))
+        title = str(metadata.get('title') or '').strip()
+        if cid and title:
+            remote_titles[cid] = title
+
+    if not remote_titles:
+        return
+
+    for file_path in find_component_files(root_dir, 'cip'):
+        fm = extract_frontmatter(file_path)
+        if not fm:
+            continue
+        cid = _normalize_cip_id(fm.get('id'))
+        local_title = str(fm.get('title') or '').strip()
+        remote_title = remote_titles.get(cid)
+        if cid and local_title and remote_title and local_title != remote_title:
+            result.add_warning(
+                f"CIP '{cid}' ('{local_title}') collides with '{remote_title}' on {short_ref}. "
+                "The CIP published on the remote keeps the number; renumber the unpublished CIP (CIP-001C).",
+                file_path,
+            )
+
+
 def check_cip_backlog_coverage(root_dir: str, result) -> None:
     """Warn when an Accepted or In-Progress CIP has no backlog tasks.
 
@@ -1358,6 +1435,9 @@ Examples:
     # Step 6: Check CIP → backlog task coverage (CIP-0019)
     if not args.no_cip_backlog_check:
         check_cip_backlog_coverage(root_dir, result)
+
+    # Step 7: Check CIP number collisions against already-fetched remote default branch (CIP-001C)
+    check_cip_number_collisions(root_dir, result)
     
     # Print results
     print_results(result, strict=args.strict, dry_run=dry_run)

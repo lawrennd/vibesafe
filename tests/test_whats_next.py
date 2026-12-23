@@ -2914,5 +2914,75 @@ def test_main_displays_cip_branch():
     assert re.search(r"cip0002: Two .*branch: cip0002-work", printed)
 
 
+# --- CIP-001C Phase 5: unpushed CIP number-lock reminder ----------------------
+
+def test_unpushed_new_cip_on_default_branch_notes_unlocked_number(tmp_path, monkeypatch):
+    from scripts import whats_next as wn
+    _git_repo(tmp_path)
+    _write_cip(tmp_path, "0001", "Closed")
+    _commit(tmp_path, "initial")
+    _git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    _write_cip(tmp_path, "001C", "Proposed")
+    _commit(tmp_path, "propose 001C locally")
+
+    monkeypatch.chdir(tmp_path)
+    info = scan_cips()
+    calls = []
+    real_run = wn.run_command
+    with mock.patch.object(wn, "run_command", side_effect=lambda cmd: calls.append(cmd) or real_run(cmd)):
+        wn.annotate_cip_branches(info)
+
+    assert not any("fetch" in c or "pull" in c for c in calls)
+    steps = _steps_for(info)
+    assert any("cip001C" in s and "not locked until pushed" in s for s in steps), steps
+
+
+def test_unpushed_accepted_cip_on_default_branch_notes_unlocked(tmp_path, monkeypatch):
+    from scripts import whats_next as wn
+    _git_repo(tmp_path)
+    _write_cip(tmp_path, "001C", "Proposed")
+    _commit(tmp_path, "proposed on remote")
+    _git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    _write_cip(tmp_path, "001C", "Accepted", "cip001C-work")
+    _commit(tmp_path, "accept locally")
+
+    monkeypatch.chdir(tmp_path)
+    info = scan_cips()
+    wn.annotate_cip_branches(info)
+    steps = _steps_for(info)
+    assert any("cip001C" in s and "not locked until pushed" in s for s in steps), steps
+
+
+def test_pushed_cips_do_not_emit_unlocked_note(tmp_path, monkeypatch):
+    from scripts import whats_next as wn
+    _git_repo(tmp_path)
+    _write_cip(tmp_path, "001C", "Proposed")
+    _commit(tmp_path, "proposed")
+    _git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+    monkeypatch.chdir(tmp_path)
+    info = scan_cips()
+    wn.annotate_cip_branches(info)
+    steps = _steps_for(info)
+    assert not any("not locked until pushed" in s for s in steps), steps
+
+
+def test_unlocked_note_visible_from_work_branch_too(tmp_path, monkeypatch):
+    from scripts import whats_next as wn
+    _git_repo(tmp_path)
+    _write_cip(tmp_path, "0001", "Closed")
+    _commit(tmp_path, "initial")
+    _git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    _write_cip(tmp_path, "001C", "Accepted", "cip001C-work")
+    _commit(tmp_path, "accept locally on main")
+    _git(tmp_path, "checkout", "-q", "-b", "cip001C-work")
+
+    monkeypatch.chdir(tmp_path)
+    info = scan_cips()
+    wn.annotate_cip_branches(info)
+    steps = _steps_for(info)
+    assert any("cip001C" in s and "not locked until pushed" in s for s in steps), steps
+
+
 if __name__ == "__main__":
     unittest.main() 

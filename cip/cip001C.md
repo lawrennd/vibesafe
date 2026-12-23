@@ -135,9 +135,9 @@ branch: "cip001C-cip-owned-work-branches"
 
 Committing a CIP (or requirement, or backlog task) to the default branch records it; it does not advance it. A Proposed CIP committed to lock its number stays Proposed. Acceptance is a separate human decision, recorded in its own commit that also sets `branch`. Agents asked to "commit the CIP" must not tick Accepted.
 
-### Locking a CIP number (amendment proposed 2026-12-23)
+### Locking a CIP number
 
-> Added after dogfooding: CIP-001B, CIP-001C to 001F were committed to the local default branch only, while a different CIP-001B was merged on the remote. See `coe/2026-12-23_cip-number-collision.md`.
+> Added during dogfooding: CIP-001B and CIPs 001C to 001F were committed to the local default branch only, while a different CIP-001B was merged on the remote. See `coe/2026-12-23_cip-number-collision.md`.
 
 A commit on the default branch locks a CIP number only once it reaches the shared remote. Until then, any other session or clone can take the same number.
 
@@ -169,7 +169,7 @@ Suggested location: a sibling directory named after the branch (for example `../
 2. Confirm the working tree is clean, or that uncommitted changes are understood and preserved — never discard or overwrite them to "get clean". Stashes are restored from the stash, not rewritten from memory.
 3. If the CIP declares `branch`, switch to it or its worktree, and merge the default branch in if it has moved.
 4. When the work spans repositories (for example a library and the project that uses it), confirm each local repository is on its expected branch and up to date.
-5. A fresh worktree does not contain gitignored install artifacts (`.venv-vibesafe`, runtime copies under `scripts/` and `tenets/`). Set them up — run the installer in the worktree, or link the main checkout's venv — rather than bypassing hooks. After merging the default branch, refresh runtime copies whose templates changed. *(Amendment proposed 2026-12-23, from dogfooding.)*
+5. A fresh worktree does not contain gitignored install artifacts (`.venv-vibesafe`, runtime copies under `scripts/` and `tenets/`). Set them up — run the installer in the worktree, or link the main checkout's venv — rather than bypassing hooks. After merging the default branch, refresh runtime copies whose templates changed.
 
 **Session end** (when the maintainer pauses or the CIP merges):
 
@@ -194,7 +194,7 @@ After the acceptance commit, do not edit that CIP file on the default branch unt
 - Mark **Rejected** or **Deferred** without merging the work
 - Set `blocked_by` or `superseded_by`
 - Correct a wrong `branch` name
-- Renumber the CIP after a number collision (see "Locking a CIP number"; amendment proposed 2026-12-23)
+- Renumber the CIP after a number collision (see "Locking a CIP number")
 
 Those edits are landmark maintenance, not living implementation notes.
 
@@ -311,13 +311,13 @@ Do **not** hand-edit generated `.cursor/rules/*.mdc`, `CLAUDE.md`, `AGENTS.md`, 
 5. **Phase 4 — Dogfood**
    - After this CIP is Accepted, follow its own lifecycle: freeze on default, work on `cip001C-cip-owned-work-branches`, backlog on that branch only
 
-6. **Phase 5 — Number collision tripwire and push prompt** *(proposed 2026-12-23, from dogfooding)*
+6. **Phase 5 — Number collision tripwire and push prompt**
    - Validator: warn when a CIP id also exists in the already-fetched `origin/<default>` tree with a different title (no fetch; skipped when the ref is absent)
    - `whats-next`: when the local default branch has commits not on `origin/<default>` that add or accept CIPs, say that their numbers are not locked until pushed
    - Prompts: choose numbers against the remote; ask to push after Proposed and acceptance commits; collision procedure
    - Tests in a temporary repository with a fake `origin/main` ref
 
-7. **Phase 6 — Worktree-friendly tooling** *(proposed 2026-12-23, from dogfooding)*
+7. **Phase 6 — Worktree-friendly tooling**
    - Pre-commit hook: before falling back to Poetry, use the main checkout's `.venv-vibesafe` (found via `git rev-parse --git-common-dir`)
    - Installer-generated `.gitignore`: ignore `.venv-vibesafe` without the trailing slash, so a symlinked venv in a worktree is ignored
    - Bats tests for both
@@ -360,8 +360,8 @@ Specifically, this CIP implements:
 - [x] Phase 2: Templates and agent prompts
 - [x] Phase 3: `whats-next` branch display and next-steps
 - [ ] Phase 4: Dogfood on VibeSafe itself after acceptance
-- [ ] Phase 5: Number collision tripwire and push prompt (proposed amendment, awaiting approval)
-- [ ] Phase 6: Worktree-friendly hook fallback and `.gitignore` entry (proposed amendment, awaiting approval)
+- [x] Phase 5: Number collision tripwire and push prompt
+- [ ] Phase 6: Worktree-friendly hook fallback and `.gitignore` entry
 
 Backlog tasks for these phases live on the work branch: `backlog/*/2026-12-23_cip001C-phase{0..6}-*.md`.
 

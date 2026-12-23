@@ -68,8 +68,8 @@ The hexadecimal system allows for up to 65,535 CIPs (FFFF in hex), which should 
 
 To create a new CIP:
 
-1. Copy the `cip_template.md` file
-2. Assign the next available hexadecimal number
+1. Fetch first (`git fetch`), then check both the local default branch and `origin/<default>` (plus any fetched remote-tracking CIP branches) to find the next free hexadecimal number
+2. Copy the `cip_template.md` file
 3. Name the file `cip[number].md` (e.g., `cip0042.md`)
 4. Fill out all required sections following the template structure
 5. Add the CIP to the list in `README.md`
@@ -166,6 +166,14 @@ Once the CIP has a work branch (section 5), create the tasks for work starting n
 
 Acceptance is a human decision, recorded in its own commit.
 
+### 4b. Locking a CIP Number (CIP-001C)
+
+*Rule*: A commit on the default branch locks a CIP number only once it reaches the shared remote.
+
+1. **Choose the number against the remote.** Before creating a CIP, run `git fetch` and pick the next hex number free on both the local default branch and `origin/<default>`.
+2. **Ask to push straight away.** After committing a Proposed CIP or an acceptance commit on the default branch, ask the human whether to push the default branch now so the number is locked on the remote (do not push without asking).
+3. **If a collision happens anyway**, the CIP published on the remote first keeps the number. Renumber the unpublished CIP to the next free number, add a one-line note under its title giving the old number, update its `branch`, worktree and backlog references, and integrate by merge (not rebase).
+
 ### 5. CIP Work Branches (CIP-001C)
 
 *Rule*: Accepted CIPs are implemented on their own branch, named after the CIP. The default-branch copy of the CIP is a frozen landmark.
@@ -184,7 +192,7 @@ Acceptance is a human decision, recorded in its own commit.
 5. **Integrate** — when the default branch moves, `git merge <default>` into the work branch. Rebase only if the CIP's author asks; never force-push by default.
 6. **Return** — a PR (opened only when the human asks) brings the living CIP, tasks and code back to the default branch.
 
-**Default-branch freeze**: after acceptance, do not edit that CIP file on the default branch until the work merges, except to mark it Rejected or Deferred, set `blocked_by` / `superseded_by`, or correct a wrong `branch` name.
+**Default-branch freeze**: after acceptance, do not edit that CIP file on the default branch until the work merges, except to mark it Rejected or Deferred, set `blocked_by` / `superseded_by`, correct a wrong `branch` name, or renumber it after a number collision.
 
 **Sessions**: one primary session (human or agent) per CIP branch unless the author coordinates. Different CIPs proceed in parallel on their own branches. The rule is "be on the CIP's branch", not "be in a particular directory".
 
@@ -232,12 +240,13 @@ Acceptance is a human decision, recorded in its own commit.
 ```
 Natural Breakpoints:
 
-1. ✋ After creating a CIP (status: Proposed)
-   → Pause: Let user review the design before accepting
+1. ✋ After creating a CIP (status: Proposed, committed on default)
+   → Pause: Let user review the design before accepting, and ask whether to push the default
+     branch now to lock the CIP number on the remote
 
 2. ✋ After accepting a CIP (status: Proposed → Accepted, `branch` set, committed on default)
-   → Pause: Ask if user wants to start now; if so, create the work branch (or worktree) first,
-     then create backlog tasks on it
+   → Pause: Ask whether to push the acceptance commit, and whether to start now; if starting,
+     create the work branch (or worktree) first, then create backlog tasks on it
 
 3. ✋ After creating backlog tasks (status: Accepted → In Progress)
    → Pause: Let user review progress before implementing

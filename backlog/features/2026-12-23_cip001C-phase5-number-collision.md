@@ -1,7 +1,7 @@
 ---
 id: "2026-12-23_cip001C-phase5-number-collision"
 title: "CIP-001C Phase 5: CIP number collision tripwire and push prompt"
-status: "Proposed"
+status: "Completed"
 priority: "High"
 created: "2026-12-23"
 last_updated: "2026-12-23"
@@ -26,10 +26,10 @@ A CIP number is locked only once its commit reaches the shared remote. Detect co
 
 ## Acceptance Criteria
 
-- [ ] Validator warns when a CIP id exists in the `origin/<default>` tree with a different title; silent when titles match or the ref is absent; never fetches
-- [ ] `whats-next` notes when the local default branch has unpushed commits that add or accept CIPs ("numbers not locked until pushed")
-- [ ] Canonical CIP prompt: choose the next number free on local and `origin/<default>` after a fetch; after Proposed and acceptance commits, ask the human whether to push; collision procedure (first on the remote keeps the number; renumber the other with a note; merge, do not rebase)
-- [ ] Tests first, in a temporary repository with a fake `origin/main` ref
+- [x] Validator warns when a CIP id exists in the `origin/<default>` tree with a different title; silent when titles match or the ref is absent; never fetches
+- [x] `whats-next` notes when the local default branch has unpushed commits that add or accept CIPs ("numbers not locked until pushed")
+- [x] Canonical CIP prompt: choose the next number free on local and `origin/<default>` after a fetch; after Proposed and acceptance commits, ask the human whether to push; collision procedure (first on the remote keeps the number; renumber the other with a note; merge, do not rebase)
+- [x] Tests first, in a temporary repository with a fake `origin/main` ref
 
 ## Related
 
@@ -39,4 +39,7 @@ A CIP number is locked only once its commit reaches the shared remote. Detect co
 ## Progress Updates
 
 ### 2026-12-23
-Created at Proposed on the CIP-001C work branch, alongside the proposed Phase 5 amendment to CIP-001C. Awaiting the author's approval of the amendment.
+Created at Proposed on the CIP-001C work branch, alongside the proposed Phase 5 amendment to CIP-001C.
+
+### 2026-12-23
+Approved and completed. Added 9 tests first (5 in `TestCipNumberCollision`, 4 in `test_whats_next.py`), verified red (8 failing), then implemented `check_cip_number_collisions` in `validate_vibesafe_structure.py`, `_unpushed_cip_locks` in `whats_next.py`, and section 4b ("Locking a CIP Number") plus updated breakpoints in `templates/prompts/context-specific/cip.md`. All 279 Python tests pass, and `whats-next` on VibeSafe itself flags the unpushed `cip001C`–`cip0020` commits on `main`.
