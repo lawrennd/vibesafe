@@ -3,7 +3,8 @@ author: "Neil Lawrence"
 created: "2026-10-28"
 id: "001B"
 last_updated: "2026-12-23"
-status: "Proposed"
+status: "Accepted"
+branch: "cip001B-cip-owned-work-branches"
 compressed: false
 related_requirements:
   - "0012"  # Concurrent CIP Work Without Silent Collision
@@ -35,7 +36,7 @@ title: "CIP-Owned Work Branches for Concurrent Agent Work"
 ## Status
 
 - [x] Proposed - Initial idea documented (2026-10-28)
-- [ ] Accepted - Approved, ready to start work
+- [x] Accepted - Approved, ready to start work (2026-12-23)
 - [ ] In Progress - Actively being implemented
 - [ ] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
