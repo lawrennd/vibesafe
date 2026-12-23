@@ -324,7 +324,7 @@ Pushing and opening PRs are outward actions: do them only when the human asks.
 2. Check the working tree is clean, or that uncommitted changes are understood and preserved; never discard or overwrite them to "get clean", and restore stashes from the stash, not from memory
 3. If the CIP declares `branch`, switch to it or its worktree, and merge the default branch in if it has moved
 4. If the work spans repositories, check each one is on its expected branch and up to date
-5. A fresh worktree does not contain gitignored installs (such as `.venv-vibesafe`); set them up before committing rather than bypassing hooks with `--no-verify`
+5. A fresh worktree does not contain gitignored installs (`.venv-vibesafe`, runtime script copies); set them up or link the main checkout's venv rather than bypassing hooks with `--no-verify`, and refresh runtime copies after merging the default branch
 
 **⏹️ Session end** (when pausing, or after the CIP merges):
 1. Everything intended is committed; push or open a PR only if asked

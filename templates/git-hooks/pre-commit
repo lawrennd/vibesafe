@@ -18,17 +18,34 @@ if [ ! -f "$VALIDATOR" ]; then
     exit 1
 fi
 
-# Pick a Python that has dependencies available.
-# Prefer VibeSafe venv if present, else Poetry, else system python.
-PY="python"
-if [ -x ".venv-vibesafe/bin/python" ]; then
-    PY=".venv-vibesafe/bin/python"
-elif command -v poetry >/dev/null 2>&1; then
-    PY="poetry run python"
+# In a linked git worktree, .venv-vibesafe is gitignored and usually lives in the
+# main checkout next to the shared .git directory (CIP-001C).
+COMMON_VENV_PY=""
+COMMON_GIT_DIR=$(git rev-parse --git-common-dir 2>/dev/null || true)
+if [ -n "$COMMON_GIT_DIR" ] && [ -d "$COMMON_GIT_DIR" ]; then
+    COMMON_ROOT=$(cd "$COMMON_GIT_DIR/.." 2>/dev/null && pwd || true)
+    if [ -n "$COMMON_ROOT" ] && [ -x "$COMMON_ROOT/.venv-vibesafe/bin/python" ]; then
+        COMMON_VENV_PY="$COMMON_ROOT/.venv-vibesafe/bin/python"
+    fi
 fi
 
-# Run validation script
-if ! $PY "$VALIDATOR" --no-color 2>&1 | grep -q "Validation PASSED"; then
+# Pick a Python that has dependencies available:
+# worktree venv -> main checkout venv -> Poetry -> system python.
+if [ -x ".venv-vibesafe/bin/python" ]; then
+    PY_DISPLAY=".venv-vibesafe/bin/python"
+    OUTPUT=$(".venv-vibesafe/bin/python" "$VALIDATOR" --no-color 2>&1)
+elif [ -n "$COMMON_VENV_PY" ]; then
+    PY_DISPLAY="$COMMON_VENV_PY"
+    OUTPUT=$("$COMMON_VENV_PY" "$VALIDATOR" --no-color 2>&1)
+elif command -v poetry >/dev/null 2>&1; then
+    PY_DISPLAY="poetry run python"
+    OUTPUT=$(poetry run python "$VALIDATOR" --no-color 2>&1)
+else
+    PY_DISPLAY="python"
+    OUTPUT=$(python "$VALIDATOR" --no-color 2>&1)
+fi
+
+if ! printf '%s\n' "$OUTPUT" | grep -q "Validation PASSED"; then
     echo ""
     echo "❌ Commit blocked: Validation failed"
     echo ""
@@ -37,7 +54,7 @@ if ! $PY "$VALIDATOR" --no-color 2>&1 | grep -q "Validation PASSED"; then
     echo "  - YAML frontmatter errors"
     echo "  - Invalid cross-references"
     echo ""
-    echo "Run: $PY $VALIDATOR"
+    echo "Run: $PY_DISPLAY $VALIDATOR"
     echo ""
     echo "⚠️  For drift: Investigate WHY files diverged before syncing!"
     echo "   templates/ is the source of truth (propagates on install)"
@@ -47,4 +64,3 @@ fi
 
 echo "✅ Validation passed"
 exit 0
-

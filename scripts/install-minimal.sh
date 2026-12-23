@@ -430,8 +430,8 @@ get_vibesafe_gitignore_entries() {
 # VibeSafe System Files (Auto-added during installation)
 # These are VibeSafe infrastructure - not your project content
 
-# VibeSafe virtual environment
-.venv-vibesafe/
+# VibeSafe virtual environment (no trailing slash so worktree symlinks are ignored too)
+.venv-vibesafe
 
 # Backlog system files
 backlog/README.md
