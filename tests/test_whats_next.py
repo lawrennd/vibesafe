@@ -433,7 +433,8 @@ def test_generate_next_steps_with_empty_requirements():
         'has_template': True,  # Simplified requirements framework always has template
     }
     
-    next_steps = generate_next_steps(git_info, cips_info, backlog_info, requirements_info)
+    with mock.patch('scripts.whats_next.scan_coes', return_value={}):
+        next_steps = generate_next_steps(git_info, cips_info, backlog_info, requirements_info)
     
     # Check that general next steps are provided (updated for simplified requirements)
     # When nothing specific is pending, suggest reviewing requirements
