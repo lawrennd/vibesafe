@@ -460,6 +460,8 @@ def scan_cips() -> Dict[str, Any]:
                 'id': file_id,
                 'title': frontmatter.get('title', 'Untitled'),
             }
+            if frontmatter.get('branch'):
+                entry['branch'] = str(frontmatter['branch']).strip()
             if status == 'proposed':
                 entry['date'] = frontmatter.get('created', 'Unknown')
             elif status == 'closed':
@@ -491,6 +493,117 @@ def scan_cips() -> Dict[str, Any]:
             cips_info['by_status'][status].append(entry)
     
     return cips_info
+
+
+def _git_local_branches() -> set:
+    output, code = run_command(['git', 'for-each-ref', '--format=%(refname:short)', 'refs/heads/'])
+    return set(output.split()) if code == 0 else set()
+
+
+def detect_default_branch() -> str:
+    """The repository's default branch, determined without network access.
+
+    Uses the remote's recorded HEAD (``refs/remotes/origin/HEAD``) when present,
+    otherwise a local ``main`` or ``master``, otherwise ``main``.
+    """
+    output, code = run_command(['git', 'symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'])
+    if code == 0 and output.strip():
+        return output.strip().split('/', 1)[-1]
+    local = _git_local_branches()
+    for candidate in ('main', 'master'):
+        if candidate in local:
+            return candidate
+    return 'main'
+
+
+def _git_worktrees_by_branch() -> Dict[str, str]:
+    output, code = run_command(['git', 'worktree', 'list', '--porcelain'])
+    if code != 0:
+        return {}
+    worktrees: Dict[str, str] = {}
+    path = None
+    for line in output.splitlines():
+        if line.startswith('worktree '):
+            path = line[len('worktree '):]
+        elif line.startswith('branch refs/heads/') and path:
+            worktrees[line[len('branch refs/heads/'):]] = path
+    return worktrees
+
+
+def annotate_cip_branches(cips_info: Dict[str, Any]) -> None:
+    """Add local git facts about declared CIP work branches (CIP-001B). Never touches the network.
+
+    Sets ``cips_info['branch_context']`` to the current and default branch, and on each
+    Accepted / In Progress CIP that declares ``branch``:
+
+    - ``branch_exists``: whether the branch exists locally
+    - ``branch_status``: the CIP's status as committed on that branch, when it is not checked out here
+    - ``worktree``: path of a worktree that has the branch checked out, if any
+    """
+    current, code = run_command(['git', 'branch', '--show-current'])
+    current = current.strip() if code == 0 and current.strip() else None
+    cips_info['branch_context'] = {'current': current, 'default': detect_default_branch()}
+
+    active = [c for status in ('accepted', 'in_progress')
+              for c in cips_info.get('by_status', {}).get(status, []) if c.get('branch')]
+    if not active:
+        return
+    local = _git_local_branches()
+    worktrees = _git_worktrees_by_branch()
+    for cip in active:
+        branch = cip['branch']
+        cip['branch_exists'] = branch in local
+        if branch in worktrees:
+            cip['worktree'] = worktrees[branch]
+        if cip['branch_exists'] and branch != current:
+            text, show_code = run_command(['git', 'show', f'refs/heads/{branch}:cip/{cip["id"]}.md'])
+            if show_code == 0:
+                try:
+                    status = (yaml.safe_load(text.split('---', 2)[1]) or {}).get('status')
+                except (yaml.YAMLError, IndexError, AttributeError):
+                    status = None
+                if status:
+                    cip['branch_status'] = str(status)
+
+
+def _cip_branch_suffix(cip: Dict[str, Any]) -> str:
+    if not cip.get('branch'):
+        return ''
+    details = [f"branch: {cip['branch']}"]
+    if cip.get('branch_status'):
+        details.append(f"{cip['branch_status']} on branch")
+    if cip.get('worktree'):
+        details.append(f"worktree: {cip['worktree']}")
+    return f"  [{'; '.join(details)}]"
+
+
+def _cip_branch_steps(cips_info: Dict[str, Any]) -> List[str]:
+    """Next steps pointing at declared CIP work branches, when the current checkout is elsewhere."""
+    context = cips_info.get('branch_context') or {}
+    current = context.get('current')
+    if not current:
+        return []
+    by_status = cips_info.get('by_status', {})
+    elsewhere = [c for status in ('accepted', 'in_progress') for c in by_status.get(status, [])
+                 if c.get('branch') and c['branch'] != current]
+    if not elsewhere:
+        return []
+    steps = []
+    if current == context.get('default'):
+        branches = ', '.join(c['branch'] for c in elsewhere)
+        steps.append(
+            f"On {current}, accepted CIP files are landmarks; their living work is on: {branches}"
+        )
+    for cip in elsewhere:
+        branch = cip['branch']
+        if cip.get('worktree'):
+            where = f"use its worktree at {cip['worktree']}"
+        elif cip.get('branch_exists'):
+            where = f"git switch {branch} (or add a worktree of it)"
+        else:
+            where = f"branch {branch} not found locally; fetch it, or create it from the acceptance commit"
+        steps.append(f"Before working on CIP {cip['id']} ({cip['title']}): {where}")
+    return steps
 
 
 def _status_from_checklist(content: str) -> str:
@@ -1442,14 +1555,22 @@ def generate_next_steps(git_info: Dict[str, Any], cips_info: Dict[str, Any],
     
     # Check for accepted CIPs that need implementation
     # Proper workflow: Accepted CIP → Break into backlog tasks → In Progress → Implement
+    # A CIP whose work branch already shows it In Progress needs no breakdown (CIP-001B).
     if cips_info and cips_info.get('by_status') and cips_info['by_status'].get('accepted'):
-        cip = cips_info['by_status']['accepted'][0]
-        next_steps.append(f"Break down accepted CIP {cip['id']} ({cip['title']}) into actionable backlog tasks")
+        awaiting = [c for c in cips_info['by_status']['accepted']
+                    if normalize_status(str(c.get('branch_status', 'accepted'))) == 'accepted']
+        if awaiting:
+            cip = awaiting[0]
+            where = f" on its work branch {cip['branch']}" if cip.get('branch') else ""
+            next_steps.append(f"Break down accepted CIP {cip['id']} ({cip['title']}) into actionable backlog tasks{where}")
     
     # Check for in-progress CIPs
     if cips_info and cips_info.get('by_status') and cips_info['by_status'].get('in_progress'):
         cip = cips_info['by_status']['in_progress'][0]
         next_steps.append(f"Continue implementing CIP {cip['id']} ({cip['title']}) backlog tasks")
+
+    if cips_info:
+        next_steps.extend(_cip_branch_steps(cips_info))
     
     # Check for in-progress backlog items
     if backlog_info and backlog_info.get('by_status') and backlog_info['by_status'].get('in_progress'):
@@ -1712,6 +1833,8 @@ def main():
     cips_info = {}
     if not args.backlog_only and not args.requirements_only:
         cips_info = scan_cips()
+        if not args.no_git:
+            annotate_cip_branches(cips_info)
         
         if not args.quiet:
             print(f"{Colors.BOLD}CIPs:{Colors.ENDC}")
@@ -1728,13 +1851,13 @@ def main():
             if cips_info['by_status']['accepted']:
                 print(f"  {Colors.BLUE}Accepted:{Colors.ENDC} {len(cips_info['by_status']['accepted'])}")
                 for cip in cips_info['by_status']['accepted']:
-                    print(f"    - {cip['id']}: {cip.get('title', 'Untitled')}")
+                    print(f"    - {cip['id']}: {cip.get('title', 'Untitled')}{_cip_branch_suffix(cip)}")
             
             in_progress_cips = cips_info['by_status'].get('in_progress', [])
             if in_progress_cips:
                 print(f"  {Colors.BLUE}In Progress:{Colors.ENDC} {len(in_progress_cips)}")
                 for cip in in_progress_cips:
-                    print(f"    - {cip['id']}: {cip.get('title', 'Untitled')}")
+                    print(f"    - {cip['id']}: {cip.get('title', 'Untitled')}{_cip_branch_suffix(cip)}")
             
             if cips_info['by_status']['implemented']:
                 print(f"  {Colors.GREEN}Implemented:{Colors.ENDC} {len(cips_info['by_status']['implemented'])}")

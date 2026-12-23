@@ -331,7 +331,7 @@ Specifically, this CIP implements:
 - [x] Phase 0: `whats-next` In Progress / Rejected / Deferred buckets
 - [x] Phase 1: Validator `branch` field + CIP-0019 coverage adjustment
 - [x] Phase 2: Templates and agent prompts
-- [ ] Phase 3: `whats-next` branch display and next-steps
+- [x] Phase 3: `whats-next` branch display and next-steps
 - [ ] Phase 4: Dogfood on VibeSafe itself after acceptance
 
 Backlog tasks for these phases live on the work branch: `backlog/*/2026-12-23_cip001B-phase{0..4}-*.md`.
