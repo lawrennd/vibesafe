@@ -1,0 +1,46 @@
+---
+id: "2026-12-23_cip001B-phase4-dogfood"
+title: "CIP-001B Phase 4: dogfood the branch lifecycle on VibeSafe"
+status: "In Progress"
+priority: "Medium"
+created: "2026-12-23"
+last_updated: "2026-12-23"
+category: "infrastructure"
+related_cips: ["001B"]
+owner: "Neil Lawrence"
+dependencies: []
+tags:
+  - backlog
+  - dogfood
+  - branches
+---
+
+# Task: CIP-001B Phase 4 — Dogfood
+
+> Backlog tasks execute CIP HOW. Linked via `related_cips`.
+
+## Description
+
+Run CIP-001B under its own lifecycle and record what works and what grates, so the prompts and tooling get corrected before other projects adopt them.
+
+## Acceptance Criteria
+
+- [x] Acceptance committed to main with `branch` set (freeze point, `1d5c56a`)
+- [x] Work branch `cip001B-cip-owned-work-branches` created in sibling worktree `../vibesafe-cip001B`
+- [x] Backlog tasks created on the work branch only
+- [ ] All living CIP updates made on the work branch; main copy untouched until merge
+- [ ] Main merged into the branch when it moves (no rebase)
+- [ ] Merge back via PR, only when the author asks
+- [ ] Session-end tidy: worktree removed and branch deleted after merge
+- [ ] Friction points recorded below and fed back into CIP-001B before closing
+
+## Related
+
+- CIP: 001B
+
+## Progress Updates
+
+### 2026-12-23
+Accepted on main; worktree and branch created from `89c9436` (main after the test-isolation fix); phase tasks created on the branch. Observation: until Phase 1 lands, the validator on main warns that the accepted CIP has no backlog tasks — the expected false positive.
+
+Friction: a fresh worktree has no gitignored install artifacts — no `.venv-vibesafe/`, no `scripts/validate_vibesafe_structure.py` or `scripts/whats_next.py`, so `./whats-next` and the validator do not run there out of the box. Workaround used: main checkout's venv with `templates/scripts/validate_vibesafe_structure.py`. Candidate for the session-start hygiene in Phase 2 (and possibly a "worktree bootstrap" step in the installer): either run the installer in the worktree, or document using the canonical `templates/scripts/` copies.
