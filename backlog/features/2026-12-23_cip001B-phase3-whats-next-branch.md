@@ -28,6 +28,7 @@ Show where in-flight CIP work lives, from any checkout, without network access o
 - [ ] Accepted / In Progress CIPs show `branch: …` when declared
 - [ ] Next-steps: when the current checkout is not a CIP's declared branch, suggest switching or using its worktree (do not checkout)
 - [ ] On the default branch with branch-declared CIPs, note that living work is on those branches
+- [ ] Default branch detected without network: `refs/remotes/origin/HEAD`, falling back to `main` (moved from Phase 1, which only needs the current branch)
 - [ ] Optional local peek: if the branch exists locally, show the CIP's status on that branch; skip silently if absent
 - [ ] Optional: list local worktrees (`git worktree list --porcelain`) next to their CIP when the branch matches
 - [ ] No `git fetch` or other network side effects
