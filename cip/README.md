@@ -38,11 +38,11 @@ Each CIP can have one of the following statuses:
 - [CIP-0001](./cip0001.md):
 - [CIP-0018](./cip0018.md): Global Claude Code Context File (~/.claude/CLAUDE.md)
 - [CIP-0019](./cip0019.md): CIP-Backlog Coverage Check in validate_vibesafe_structure.py
-- [CIP-001B](./cip001B.md): CIP-Owned Work Branches for Concurrent Agent Work
-- [CIP-001C](./cip001C.md): Agent Conduct in Version Control and Collaboration
-- [CIP-001D](./cip001D.md): Backlog-First Changes and Routing to the Owning Repository
-- [CIP-001E](./cip001E.md): Test Integrity and Coverage Gates
-- [CIP-001F](./cip001F.md): Sensitive-Content Guard for Planning Artifacts
+- [CIP-001C](./cip001C.md): CIP-Owned Work Branches for Concurrent Agent Work
+- [CIP-001D](./cip001D.md): Agent Conduct in Version Control and Collaboration
+- [CIP-001E](./cip001E.md): Backlog-First Changes and Routing to the Owning Repository
+- [CIP-001F](./cip001F.md): Test Integrity and Coverage Gates
+- [CIP-0020](./cip0020.md): Sensitive-Content Guard for Planning Artifacts
 
 ## Creating a Good CIP
 
