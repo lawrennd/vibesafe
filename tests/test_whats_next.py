@@ -6,6 +6,7 @@ properly analyzes the repository status, CIPs, and backlog items.
 """
 
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -151,6 +152,70 @@ Text
         accepted = info["by_status"]["accepted"]
         self.assertEqual(len(accepted), 1)
         self.assertTrue(accepted[0].get("no_frontmatter"))
+
+    def _scan_cips_in(self, files):
+        """Write {filename: content} under a temporary cip/ and run scan_cips there."""
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "cip"), exist_ok=True)
+            for name, content in files.items():
+                with open(os.path.join(tmp, "cip", name), "w", encoding="utf-8") as f:
+                    f.write(content)
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                return scan_cips()
+            finally:
+                os.chdir(cwd)
+
+    def test_scan_cips_has_all_status_buckets(self):
+        """CIP-001B Phase 0: every CIP status allowed by the validator has a bucket."""
+        info = self._scan_cips_in({})
+        self.assertEqual(
+            set(info["by_status"]),
+            {"proposed", "accepted", "in_progress", "implemented", "closed", "rejected", "deferred"},
+        )
+
+    def test_scan_cips_frontmatter_buckets_each_status(self):
+        """CIP-001B Phase 0: In Progress, Rejected and Deferred CIPs are no longer dropped."""
+        def cip(cid, status):
+            return (
+                f'---\nid: "{cid}"\ntitle: "T{cid}"\nstatus: "{status}"\n'
+                f'created: "2026-01-01"\nlast_updated: "2026-01-01"\nauthor: "A"\n---\n\n# CIP-{cid}: T{cid}\n'
+            )
+        info = self._scan_cips_in({
+            "cip0001.md": cip("0001", "Proposed"),
+            "cip0002.md": cip("0002", "Accepted"),
+            "cip0003.md": cip("0003", "In Progress"),
+            "cip0004.md": cip("0004", "Implemented"),
+            "cip0005.md": cip("0005", "Closed"),
+            "cip0006.md": cip("0006", "Rejected"),
+            "cip0007.md": cip("0007", "Deferred"),
+            "cip0008.md": cip("0008", "in-progress"),
+        })
+        ids = {k: [c["id"] for c in v] for k, v in info["by_status"].items()}
+        self.assertEqual(ids["proposed"], ["cip0001"])
+        self.assertEqual(ids["accepted"], ["cip0002"])
+        self.assertEqual(ids["in_progress"], ["cip0003", "cip0008"])
+        self.assertEqual(ids["implemented"], ["cip0004"])
+        self.assertEqual(ids["closed"], ["cip0005"])
+        self.assertEqual(ids["rejected"], ["cip0006"])
+        self.assertEqual(ids["deferred"], ["cip0007"])
+        self.assertEqual(info["by_status"]["in_progress"][0]["title"], "T0003")
+
+    def test_scan_cips_regex_fallback_multiword_and_latest_checked(self):
+        """CIP-001B Phase 0: without frontmatter, the last ticked status wins and multi-word statuses parse."""
+        info = self._scan_cips_in({
+            "cip0001.md": (
+                "# CIP-0001: Template Style\n\n## Status\n\n"
+                "- [x] Proposed - Initial idea documented\n"
+                "- [x] Accepted - Approved, ready to start work\n"
+                "- [x] In Progress - Actively being implemented\n"
+                "- [ ] Implemented - Work complete\n\n## Summary\n- [x] Closed - not a status line\n"
+            ),
+        })
+        self.assertEqual([c["id"] for c in info["by_status"]["in_progress"]], ["cip0001"])
+        self.assertEqual(info["by_status"]["closed"], [])
+        self.assertEqual(info["by_status"]["proposed"], [])
 
     def test_scan_backlog_without_frontmatter_uses_regex(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -595,6 +660,56 @@ def test_main_runs_update_scripts_when_enabled():
         main()
 
         mock_update.assert_called_once()
+
+
+def test_main_displays_in_progress_rejected_deferred_cips():
+    """CIP-001B Phase 0: In Progress CIPs are listed; Rejected/Deferred are counted."""
+    cips_info = {
+        'total': 4, 'with_frontmatter': 4, 'without_frontmatter': [],
+        'by_status': {
+            'proposed': [], 'accepted': [], 'implemented': [], 'closed': [],
+            'in_progress': [{'id': 'cip001B', 'title': 'Work Branches'}],
+            'rejected': [{'id': 'cip0003', 'title': 'Gist'}],
+            'deferred': [{'id': 'cip000D', 'title': 'Refactor'}, {'id': 'cip000E', 'title': 'Other'}],
+        },
+    }
+    with mock.patch('argparse.ArgumentParser.parse_args') as mock_args, \
+         mock.patch('scripts.whats_next.scan_cips', return_value=cips_info), \
+         mock.patch('scripts.whats_next.scan_coes', return_value={}), \
+         mock.patch('scripts.whats_next.run_update_scripts', return_value=[]), \
+         mock.patch('scripts.whats_next.check_tenet_status', return_value={"status": "exists", "needs_review": False}), \
+         mock.patch('scripts.whats_next.run_validation', return_value={"has_issues": False}), \
+         mock.patch('scripts.whats_next.detect_gaps', return_value={"has_codebase": True, "has_tenets": True, "has_requirements": True, "has_cips": True, "has_backlog": True}), \
+         mock.patch('scripts.whats_next.generate_ai_prompts', return_value=[]), \
+         mock.patch('scripts.whats_next.generate_next_steps', return_value=[]), \
+         mock.patch('scripts.whats_next.scan_requirements', return_value={"has_framework": True}), \
+         mock.patch('builtins.print') as mock_print:
+
+        mock_args.return_value = mock.Mock(
+            no_git=True, no_color=True, cip_only=True, backlog_only=False,
+            requirements_only=False, quiet=False, compression_check=False,
+            show_doc_spec=False, no_update=True, skip_validation=True,
+        )
+
+        from scripts.whats_next import main  # pyright: ignore[reportMissingImports]
+        main()
+
+    printed = "\n".join(str(c.args[0]) for c in mock_print.call_args_list if c.args)
+    assert re.search(r"In Progress:\S* 1\b", printed)
+    assert "cip001B: Work Branches" in printed
+    assert re.search(r"Rejected: 1\b", printed)
+    assert re.search(r"Deferred: 2\b", printed)
+
+
+def test_generate_next_steps_uses_in_progress_cips_from_scan():
+    """CIP-001B Phase 0: next-steps recommend continuing an In Progress CIP."""
+    cips_info = {'by_status': {
+        'proposed': [], 'accepted': [], 'implemented': [], 'closed': [], 'rejected': [], 'deferred': [],
+        'in_progress': [{'id': 'cip001B', 'title': 'Work Branches'}],
+    }}
+    with mock.patch('scripts.whats_next.scan_coes', return_value={}):
+        steps = generate_next_steps({}, cips_info, {'by_status': {}}, {'has_framework': True, 'has_template': True})
+    assert any("Continue implementing CIP cip001B" in s for s in steps)
 
 
 def test_cmd_args_compression_check_no_candidates():

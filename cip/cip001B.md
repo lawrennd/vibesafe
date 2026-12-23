@@ -328,7 +328,7 @@ Specifically, this CIP implements:
 ## Implementation Status
 
 - [x] Design documented (this CIP, Proposed)
-- [ ] Phase 0: `whats-next` In Progress / Rejected / Deferred buckets
+- [x] Phase 0: `whats-next` In Progress / Rejected / Deferred buckets
 - [ ] Phase 1: Validator `branch` field + CIP-0019 coverage adjustment
 - [ ] Phase 2: Templates and agent prompts
 - [ ] Phase 3: `whats-next` branch display and next-steps

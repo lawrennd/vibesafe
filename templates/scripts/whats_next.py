@@ -94,6 +94,9 @@ def _load_local_module(path: str = ".vibesafe/whats_next_local.py"):
         return None
 
 
+CIP_STATUSES = ('proposed', 'accepted', 'in_progress', 'implemented', 'closed', 'rejected', 'deferred')
+
+
 def normalize_status(status):
     """Normalize status to lowercase with underscores."""
     if not status:
@@ -429,7 +432,7 @@ def scan_cips() -> Dict[str, Any]:
     Collects information about:
     - Total number of CIPs
     - CIPs with/without frontmatter
-    - CIPs by status (proposed, accepted, implemented, closed)
+    - CIPs by status (every status the structure validator allows for CIPs)
     - CIP details including title and dates
     
     Returns:
@@ -439,16 +442,8 @@ def scan_cips() -> Dict[str, Any]:
         'total': 0,
         'with_frontmatter': 0,
         'without_frontmatter': [],
-        'by_status': {
-            'proposed': [],
-            'accepted': [],
-            'implemented': [],
-            'closed': []
-        }
+        'by_status': {status: [] for status in CIP_STATUSES},
     }
-    
-    # Expected frontmatter keys for CIPs
-    expected_keys = ['id', 'title', 'status', 'created', 'last_updated']
     
     for cip_file in sorted(glob.glob('cip/cip*.md')):
         if cip_file == 'cip/cip_template.md':
@@ -460,28 +455,15 @@ def scan_cips() -> Dict[str, Any]:
         frontmatter = extract_frontmatter(cip_file)
         if frontmatter:
             cips_info['with_frontmatter'] += 1
-            status = frontmatter.get('status', 'unknown').lower()
-            
+            status = normalize_status(str(frontmatter.get('status', 'unknown')))
+            entry = {
+                'id': file_id,
+                'title': frontmatter.get('title', 'Untitled'),
+            }
             if status == 'proposed':
-                cips_info['by_status']['proposed'].append({
-                    'id': file_id,
-                    'title': frontmatter.get('title', 'Untitled'),
-                    'date': frontmatter.get('created', 'Unknown')
-                })
-            elif status == 'accepted':
-                cips_info['by_status']['accepted'].append({
-                    'id': file_id,
-                    'title': frontmatter.get('title', 'Untitled')
-                })
-            elif status == 'implemented':
-                cips_info['by_status']['implemented'].append({
-                    'id': file_id,
-                    'title': frontmatter.get('title', 'Untitled')
-                })
+                entry['date'] = frontmatter.get('created', 'Unknown')
             elif status == 'closed':
-                cips_info['by_status']['closed'].append({
-                    'id': file_id,
-                    'title': frontmatter.get('title', 'Untitled'),
+                entry.update({
                     'last_updated': frontmatter.get('last_updated', ''),
                     'compressed': frontmatter.get('compressed', False),
                     'priority': frontmatter.get('priority', 'Medium').lower() if 'priority' in frontmatter else 'medium'
@@ -493,9 +475,7 @@ def scan_cips() -> Dict[str, Any]:
             
             title_match = re.search(r'# CIP-[0-9A-F]+:\s*(.*)', content)
             title = title_match.group(1) if title_match else "Untitled"
-            
-            status_match = re.search(r'## Status.*?- \[x\] (\w+)', content, re.DOTALL)
-            status = status_match.group(1).lower() if status_match else "unknown"
+            status = _status_from_checklist(content)
             
             cips_info['without_frontmatter'].append({
                 'id': file_id,
@@ -503,36 +483,27 @@ def scan_cips() -> Dict[str, Any]:
                 'path': cip_file
             })
             
-            # Add to status lists even without frontmatter
-            if status == 'proposed':
-                cips_info['by_status']['proposed'].append({
-                    'id': file_id,
-                    'title': title,
-                    'no_frontmatter': True
-                })
-            elif status == 'accepted':
-                cips_info['by_status']['accepted'].append({
-                    'id': file_id,
-                    'title': title,
-                    'no_frontmatter': True
-                })
-            elif status == 'implemented':
-                cips_info['by_status']['implemented'].append({
-                    'id': file_id,
-                    'title': title,
-                    'no_frontmatter': True
-                })
-            elif status == 'closed':
-                cips_info['by_status']['closed'].append({
-                    'id': file_id,
-                    'title': title,
-                    'no_frontmatter': True,
-                    'last_updated': '',
-                    'compressed': False,
-                    'priority': 'medium'
-                })
+            entry = {'id': file_id, 'title': title, 'no_frontmatter': True}
+            if status == 'closed':
+                entry.update({'last_updated': '', 'compressed': False, 'priority': 'medium'})
+        
+        if status in cips_info['by_status']:
+            cips_info['by_status'][status].append(entry)
     
     return cips_info
+
+
+def _status_from_checklist(content: str) -> str:
+    """Return the normalized status of the last ticked box in a CIP's ``## Status`` section.
+
+    The CIP template ticks boxes cumulatively (Proposed, then Accepted, ...), so the last
+    ticked box is the current status. Returns ``'unknown'`` when nothing is ticked.
+    """
+    section = re.search(r'^## Status\s*$(.*?)(?=^## |\Z)', content, re.DOTALL | re.MULTILINE)
+    if not section:
+        return 'unknown'
+    ticked = re.findall(r'^\s*- \[x\] ([A-Za-z][A-Za-z ]*?)\s*(?:-|$)', section.group(1), re.MULTILINE | re.IGNORECASE)
+    return normalize_status(ticked[-1]) if ticked else 'unknown'
 
 
 def scan_coes() -> Dict[str, Any]:
@@ -1759,11 +1730,21 @@ def main():
                 for cip in cips_info['by_status']['accepted']:
                     print(f"    - {cip['id']}: {cip.get('title', 'Untitled')}")
             
+            in_progress_cips = cips_info['by_status'].get('in_progress', [])
+            if in_progress_cips:
+                print(f"  {Colors.BLUE}In Progress:{Colors.ENDC} {len(in_progress_cips)}")
+                for cip in in_progress_cips:
+                    print(f"    - {cip['id']}: {cip.get('title', 'Untitled')}")
+            
             if cips_info['by_status']['implemented']:
                 print(f"  {Colors.GREEN}Implemented:{Colors.ENDC} {len(cips_info['by_status']['implemented'])}")
             
             if cips_info['by_status']['closed']:
                 print(f"  Closed: {len(cips_info['by_status']['closed'])}")
+            
+            for label, key in (("Deferred", 'deferred'), ("Rejected", 'rejected')):
+                if cips_info['by_status'].get(key):
+                    print(f"  {label}: {len(cips_info['by_status'][key])}")
             
             if cips_info['without_frontmatter']:
                 print(f"  {Colors.RED}Missing Frontmatter:{Colors.ENDC} {len(cips_info['without_frontmatter'])}")

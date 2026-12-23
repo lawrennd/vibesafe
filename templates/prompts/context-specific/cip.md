@@ -133,9 +133,12 @@ If supplementary materials needed:
 ```
 - [ ] Proposed → Initial documentation complete
 - [ ] Accepted → Plan reviewed and approved
+- [ ] In Progress → Backlog tasks created, implementation underway
 - [ ] Implemented → Code changes complete
 - [ ] Closed → Implementation reviewed and merged
 ```
+
+The frontmatter `status:` takes the same values (plus `Rejected` and `Deferred`); tick the body checklist cumulatively so the last ticked box matches `status:`.
 
 ### 4. Create Backlog Tasks When Accepted
 
