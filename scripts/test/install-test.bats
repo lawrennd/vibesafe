@@ -214,6 +214,26 @@ teardown() {
   [ -f "$PYTHON_PATH" ]  # Original python still there
 }
 
+@test "VENV: Small project .venv with PyYAML is preserved" {
+  # A project venv can be small and include PyYAML without being VibeSafe's.
+  python3 -m venv .venv
+  .venv/bin/pip install -q PyYAML jsonschema
+
+  mkdir -p scripts
+  if [ -f "$ORIGINAL_DIR/templates/scripts/whats_next.py" ]; then
+    cp "$ORIGINAL_DIR/templates/scripts/whats_next.py" scripts/whats_next.py
+  fi
+
+  export VIBESAFE_SKIP_CLONE=true
+  export VIBESAFE_INSTALL_WHATS_NEXT=true
+  run bash "$INSTALL_SCRIPT"
+
+  [ "$status" -eq 0 ]
+  [ -d ".venv" ]
+  .venv/bin/python -c "import yaml, jsonschema"
+  [ -d ".venv-vibesafe" ]
+}
+
 @test "VENV: Orphaned .venv warns but doesn't delete when .venv-vibesafe exists" {
   # Create both venvs (simulating testing scenario)
   python3 -m venv .venv
@@ -382,6 +402,18 @@ EOF
   grep -q "Test quote for testing" ".cursor/rules/project_tenet_test-tenet.mdc"
   grep -q "Example 1: Test example" ".cursor/rules/project_tenet_test-tenet.mdc"
   grep -q "Counter-example 1: Bad test" ".cursor/rules/project_tenet_test-tenet.mdc"
+}
+
+@test "GENERATE: The tenet template is not turned into a rule" {
+  mkdir -p tenets .cursor/rules
+  cp "$BATS_TEST_DIRNAME/../../templates/tenets/tenet_template.md" tenets/tenet_template.md
+  cp "$BATS_TEST_DIRNAME/../../templates/tenets/combine_tenets.py" tenets/combine_tenets.py
+  # A rule left behind by an earlier install should be removed.
+  echo "stale" > .cursor/rules/project_tenet_tenet_template.mdc
+
+  VIBESAFE_SKIP_CLONE=true bash "$INSTALL_SCRIPT"
+
+  [ ! -f ".cursor/rules/project_tenet_tenet_template.mdc" ]
 }
 
 @test "PRESERVE: Existing cursor rules are not overwritten" {

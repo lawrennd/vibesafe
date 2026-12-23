@@ -300,6 +300,24 @@ EOL
 }
 
 # Function to setup the "What's Next" script
+# A legacy VibeSafe .venv holds PyYAML and, at most, python-frontmatter and the
+# packaging tools. Anything else means the venv belongs to the project, however
+# small it is, and must not be deleted.
+is_legacy_vibesafe_venv() {
+  local venv="$1"
+  local names
+  names=$("$venv/bin/python" -m pip list --format=freeze 2>/dev/null | cut -d= -f1 | tr 'A-Z_' 'a-z-') || return 1
+  echo "$names" | grep -qx "pyyaml" || return 1
+  local name
+  for name in $names; do
+    case "$name" in
+      pyyaml|python-frontmatter|pip|setuptools|wheel) ;;
+      *) return 1 ;;
+    esac
+  done
+  return 0
+}
+
 setup_whats_next() {
   echo "Setting up 'What's Next' script..."
   
@@ -329,13 +347,8 @@ setup_whats_next() {
     
     # Clean up old .venv if it's an orphaned VibeSafe venv
     if [ -d ".venv" ]; then
-      # Check if .venv looks like a VibeSafe venv (has PyYAML but is minimal)
       if [ -f ".venv/bin/python" ]; then
-        package_count=$(.venv/bin/pip list 2>/dev/null | wc -l || echo "0")
-        has_pyyaml=$(.venv/bin/pip show PyYAML 2>/dev/null | grep -c "Name: PyYAML" || echo "0")
-        
-        # If it has PyYAML and is minimal (< 15 packages), it's likely old VibeSafe
-        if [ "$has_pyyaml" -gt 0 ] && [ "$package_count" -lt 15 ]; then
+        if is_legacy_vibesafe_venv ".venv"; then
           if [ -d ".venv-vibesafe" ]; then
             # Orphaned .venv detected (likely from testing) - just warn
             echo -e "${YELLOW}⚠️  Note: Found orphaned .venv (old VibeSafe venv)${NC}"
@@ -533,6 +546,8 @@ cleanup_spurious_cursor_rules() {
     "project_tenet_LICENSE.mdc"
     "project_tenet_AUTHORS.mdc"
     "project_tenet_README.mdc"
+    "project_tenet_tenet_template.mdc"  # Generated from the tenet template
+    "project_tenet_vibesafe-tenets.mdc" # Combined VibeSafe tenets, not a tenet
     "project_tenet_index.mdc"
     "project_tenet_*-prompt.mdc"  # AI-requirements prompts
     "project_tenet_*-example.mdc" # AI-requirements examples
