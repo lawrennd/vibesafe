@@ -1,7 +1,7 @@
 ---
 id: "2026-12-23_cip001B-phase0-status-buckets"
 title: "CIP-001B Phase 0: whats-next In Progress / Rejected / Deferred CIP buckets"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-23"
 last_updated: "2026-12-23"
@@ -27,15 +27,15 @@ This resolves `backlog/bugs/2026-06-21_whats-next-missing-in-progress-cip-status
 
 ## Acceptance Criteria
 
-- [ ] `scan_cips` populates `in_progress`, `rejected`, `deferred`
-- [ ] CIP output shows In Progress CIPs (and Rejected/Deferred, compactly)
-- [ ] Next-steps use the populated `in_progress` bucket
-- [ ] Tests written first for each status (validation-led)
-- [ ] Linked bug task updated
+- [x] `scan_cips` populates `in_progress`, `rejected`, `deferred`
+- [x] CIP output shows In Progress CIPs (and Rejected/Deferred, compactly)
+- [x] Next-steps use the populated `in_progress` bucket
+- [x] Tests written first for each status (validation-led)
+- [x] Linked bug task updated
 
 ## Implementation Notes
 
-Edit the canonical copy under `templates/scripts/` if `whats_next.py` is mirrored there, then sync to `scripts/`, as for CIP-001A.
+Canonical copy is `templates/scripts/whats_next.py` (tests load it directly); `scripts/whats_next.py` is a gitignored install artifact, refreshed by the installer.
 
 ## Related
 
@@ -46,3 +46,5 @@ Edit the canonical copy under `templates/scripts/` if `whats_next.py` is mirrore
 
 ### 2026-12-23
 Task created at Ready on the CIP-001B work branch after acceptance.
+
+Completed. Five tests written first (four failed as expected; the next-steps test already passed once fed data). `scan_cips` now uses a `CIP_STATUSES` tuple and `normalize_status`; a `_status_from_checklist` helper replaces the first-ticked-word regex (which mis-read "In Progress" as "in" and reported a cumulatively ticked CIP as Proposed). 243/243 tests pass. On VibeSafe itself, CIP-0011 and CIP-001A (both In Progress) reappear in `whats-next` alongside CIP-001B.
