@@ -6,20 +6,20 @@ last_updated: "2026-12-23"
 status: "Proposed"
 compressed: false
 related_requirements:
-  - "0016"  # No Secrets or Personal Information in VibeSafe Artifacts
-  - "0006"  # Automated Process Conformance Validation
+  - "0015"  # Test Integrity and Coverage Preservation
 related_cips:
-  - "0015"  # Human authorship enforcement (validator pattern)
-  - "0016"  # CoE process (incident records)
+  - "0011"  # Validation-led structure validator
+  - "001C"  # CIP-Owned Work Branches (PR route)
+  - "001D"  # Agent conduct (merge needs explicit request)
 tags:
-  - privacy
-  - security
-  - validator
+  - testing
+  - coverage
+  - agents
   - prompts
-title: "Sensitive-Content Guard for Planning Artifacts"
+title: "Test Integrity and Coverage Gates"
 ---
 
-# CIP-001F: Sensitive-Content Guard for Planning Artifacts
+# CIP-001F: Test Integrity and Coverage Gates
 
 > **Note**: CIPs describe HOW to achieve requirements (WHAT).
 > Use `related_requirements` to link to the requirements this CIP implements.
@@ -38,97 +38,92 @@ title: "Sensitive-Content Guard for Planning Artifacts"
 
 ## Summary
 
-Add a prompt rule that planning artifacts never contain secrets or personal information, and that incidents and scenarios use descriptions and generic personas instead. Add an advisory scan to the structure validator that flags likely secrets and contact details in `cip/`, `backlog/`, `requirements/` and `coe/`, with an allowlist for intentional cases.
+Tell agents plainly that a failing test is evidence, not an obstacle: no loosening tolerances, skipping, deleting, or rewriting expected values without human agreement. Require a local test run before a PR or merge. Let projects declare coverage expectations in `.vibesafe/testing.yml` that `whats-next` can surface and agents must check before offering a PR.
 
-**Which requirements does this CIP address?** REQ-0016 (primary), REQ-0006 (validator check).
+**Which requirements does this CIP address?** REQ-0015.
 
 ## Motivation
 
-CoE `2026-12-23_recurring-agent-corrections` records corrections where:
+CoE `2026-12-23_recurring-agent-corrections` records:
 
-- A CIP written about a credential leak reproduced the leaked keys.
-- A CIP or backlog task named real people in a scenario that should have used a generic persona.
-- Backlogs touching applications, assessments, or personal finances risked carrying identifying details into a committed (sometimes public) repository.
+- A numerical tolerance loosened until a test passed, where the discrepancy (around 1e-2) indicated a real error.
+- A PR merged with poor patch coverage.
+- Merges performed before the locally suggested tests had been run.
+- Repeated requests to reach a coverage level (for example 80%) before submitting a PR.
 
-Planning files are committed directly to the default branch (CIP-001B) precisely so they are durable and shared; that makes leaks in them hard to undo.
+The current general prompt says "test before committing" and "coverage maintained or improved", but does not forbid weakening tests and gives agents no project-specific threshold to check.
 
 ## Detailed Description
 
-### Prompt rule
+### Prompt rules
 
-New short section "Sensitive content" in [`templates/prompts/always-apply/vibesafe_general.md`](../templates/prompts/always-apply/vibesafe_general.md), referenced from the CIP, backlog, requirements and CoE prompts:
+New section "Test integrity" in [`templates/prompts/always-apply/vibesafe_general.md`](../templates/prompts/always-apply/vibesafe_general.md):
 
-- Never write secrets (keys, tokens, passwords, credentialed URLs) into planning files. Refer to them by role ("the API token used by the sync job").
-- Never write personal information about identifiable people (contact details, financial, health, assessment or application details). Use a generic persona ("an applicant", "Reviewer A").
-- Incident records (CoEs, bug tasks) describe the leak, not its content.
-- `author`, `owner` and deliberate contributor credit are required metadata, not personal information.
+1. **Never make a failing test pass by weakening it.** Do not loosen tolerances, add skips/xfails, delete assertions or tests, or regenerate expected values from current output — unless the human agrees the specification was wrong. Then record why (commit message and backlog/CIP).
+2. **Report failures honestly.** State the discrepancy, its size, and the likely cause. A "fix" that changes only the test needs to be called out as such.
+3. **Run the local suite before a PR or a merge** — the project's documented command, or `.vibesafe/testing.yml: test_command`.
+4. **Check coverage before offering a PR** when the project declares expectations; report the numbers in the PR description.
+5. **Merging remains an explicit human request** (CIP-001D); low coverage or failing tests are reported, not merged over.
 
-### Validator scan
+### Project configuration
 
-New check in `scripts/validate_vibesafe_structure.py`, run by default as **warnings** (not errors):
-
-| Category | Detection (initial) |
-|---|---|
-| Secrets | Common key formats (cloud provider access keys, `ghp_`/`github_pat_` tokens, `sk-` style API keys, private key headers), `password=`/`token=` assignments with literal values, URLs containing `user:pass@` |
-| Contact details | Email addresses, phone-number patterns |
-
-Scope: Markdown files under `cip/`, `backlog/`, `requirements/`, `coe/`; YAML frontmatter `author`/`owner` fields are excluded.
-
-Allowlist: `.vibesafe/sensitive.yml`
+Optional `.vibesafe/testing.yml`, following the `.vibesafe/documentation.yml` convention:
 
 ```yaml
-allow_emails:
-  - "maintainers@example.org"
-allow_patterns: []
-ignore_paths: []
+test_command: "pytest -q"
+coverage_command: "pytest --cov=src --cov-report=json"
+coverage_report: "coverage.json"   # JSON report path (coverage.py format)
+min_total_coverage: 80              # optional, percent
+min_patch_coverage: 80              # optional, percent for changed lines
 ```
 
-Each finding reports file, line, and category, with the matched text masked (first and last few characters only) so the validator's own output does not leak it.
+All keys optional. With no file, behaviour is unchanged.
 
-A `--strict-sensitive` flag turns findings into errors for projects that want to block in CI.
+### whats-next
+
+When `.vibesafe/testing.yml` exists and `coverage_report` is present and readable, `whats-next` shows total coverage against `min_total_coverage` and recommends attention when below. It does not run tests itself (no side effects, no slow status).
+
+Patch coverage is reported only when the agent or CI computes it (for example with `diff-cover`); VibeSafe does not add that dependency, but the prompt names the threshold so agents know what to check.
 
 ### Tenet tensions
 
-- **Simplicity** — Regex-based, no new dependencies; not a replacement for dedicated secret scanners on source code.
-- **User autonomy** — Warnings by default; allowlist; strict mode opt-in.
-- **Human authorship** — Names in `author`/`owner` are exempt by design.
+- **Simplicity** — Configuration is optional; no new dependencies; `whats-next` reads an existing report rather than running tools.
+- **User autonomy** — Thresholds are the project's choice; none are imposed.
+- **Validation-led development** — This CIP protects the meaning of validators, which the tenet depends on.
 
 ### Alternatives considered
 
-1. **Integrate an external secret scanner** — Better coverage of secrets, new dependency, no personal-information rules; rejected for the default, projects can add one.
-2. **Name detection** — Too many false positives (authors, cited researchers); rejected. Prompt guidance covers personas.
+1. **VibeSafe runs coverage itself** — Tool- and language-specific, slow; rejected.
+2. **Detect weakened tolerances automatically** — Possible heuristics (diffs that only touch `rtol`/`atol`/`skip`), but noisy; deferred to a possible later advisory.
 
 ## Implementation Plan
 
-1. **Validation first**: fixture files with each secret and contact category, allowlisted cases, and frontmatter exclusions; tests for masking.
-2. **Validator check** with `.vibesafe/sensitive.yml` and `--strict-sensitive`.
-3. **Prompt section** "Sensitive content" and cross-references; regenerate platform files.
-4. **Dogfood**: run on VibeSafe and allowlist any intentional addresses.
+1. **Validation first**: tests for `testing.yml` parsing and coverage-report reading (present, absent, malformed).
+2. **Prompt section** "Test integrity"; regenerate platform files.
+3. **whats-next** coverage display and recommendation.
+4. **Dogfood**: add `.vibesafe/testing.yml` to VibeSafe using its existing coverage script.
 
 ## Backward Compatibility
 
-Additive; warnings only by default. Existing projects may see new warnings on first run, which is the intended detection.
+Additive. Projects without `.vibesafe/testing.yml` see only new prompt guidance.
 
 ## Testing Strategy
 
-- Unit tests per pattern (true positives and near-miss negatives).
-- Masking tests.
-- Allowlist and ignore-path tests.
-- Strict-mode exit code test.
+- Config and report parsing unit tests with fixtures.
+- `whats-next` output tests above and below threshold.
 
 ## Related Requirements
 
-- [REQ-0016](../requirements/req0016_no-sensitive-content-in-artifacts.md)
-- [REQ-0006](../requirements/req0006_process-conformance-validation.md)
+- [REQ-0015](../requirements/req0015_test-integrity.md)
 
 ## Implementation Status
 
-- [ ] Tests and fixtures for the scan
-- [ ] Validator check, allowlist, strict mode
-- [ ] Prompt section "Sensitive content"
-- [ ] Dogfood on VibeSafe
+- [ ] Tests for config and report parsing
+- [ ] Prompt section "Test integrity"
+- [ ] whats-next coverage display
+- [ ] Dogfood `.vibesafe/testing.yml`
 
 ## References
 
 - CoE `2026-12-23_recurring-agent-corrections`
-- CIP-0015 (validator enforcement pattern)
+- Tenet: validation-led-development

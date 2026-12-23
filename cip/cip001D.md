@@ -6,23 +6,22 @@ last_updated: "2026-12-23"
 status: "Proposed"
 compressed: false
 related_requirements:
-  - "0014"  # Changes Traceable to Prior Planning in the Owning Repository
-  - "0006"  # Automated Process Conformance Validation
+  - "0010"  # Human Authorship Attribution (extended to git/GitHub)
+  - "0013"  # Human Authorisation for Outward-Facing Agent Actions
 related_cips:
+  - "0015"  # Human Authorship Enforcement
+  - "001C"  # CIP-Owned Work Branches (main vs PR, session hygiene)
   - "0016"  # CoE process
-  - "0019"  # CIP-Backlog Coverage Check
-  - "001B"  # CIP-Owned Work Branches (backlog location)
-  - "001A"  # Optional GitHub integration (cross-repo issues)
 tags:
-  - backlog
-  - coe
-  - traceability
-  - cross-repo
+  - agents
+  - git
+  - github
+  - attribution
   - prompts
-title: "Backlog-First Changes and Routing to the Owning Repository"
+title: "Agent Conduct in Version Control and Collaboration"
 ---
 
-# CIP-001D: Backlog-First Changes and Routing to the Owning Repository
+# CIP-001D: Agent Conduct in Version Control and Collaboration
 
 > **Note**: CIPs describe HOW to achieve requirements (WHAT).
 > Use `related_requirements` to link to the requirements this CIP implements.
@@ -41,93 +40,110 @@ title: "Backlog-First Changes and Routing to the Owning Repository"
 
 ## Summary
 
-Make "record it, then change it" the default for agents: a backlog task (or CoE for process failures) before any non-trivial code change, a retrospective task when that was skipped, a check for existing CIPs before creating a new one, and routing to the repository that owns the faulty code. Add an advisory check that flags recent code commits with no linked planning artifact.
+State in the canonical agent prompts how assistants behave in git and on the collaboration host: humans only are credited; outward-facing actions (push, PR, merge, comment, release) need an explicit request; changes stay within the requested scope; generated and private material is not committed. Back the attribution rule with an optional commit-msg tripwire that rejects AI co-author trailers, and a check on imported patches.
 
-**Which requirements does this CIP address?** REQ-0014 (primary), REQ-0006 (advisory conformance check).
+**Which requirements does this CIP address?** REQ-0010 (git/GitHub attribution criteria), REQ-0013 (outward actions, scope, commit is not status).
 
 ## Motivation
 
-CoE `2026-12-23_recurring-agent-corrections` records repeated corrections:
+CoE `2026-12-23_recurring-agent-corrections` found the maintainer repeatedly correcting agents on:
 
-- Fixes made directly, followed by "never do that, always backlog first" and a request for a retrospective backlog.
-- Bugs fixed with no bug record: "CoE and backlog the bug first", "make sure there's a proper backlog for the bug alongside the fix".
-- Workarounds applied in a downstream project for a fault in an upstream library, instead of a backlog in the library.
-- New CIPs opened in parallel with an existing CIP that should have been extended or corrected.
-- Requirements mixing an outcome with a method, needing to be split.
+- AI attribution: assistants or their tools adding themselves as co-authors, or patches drafted in one assistant being applied with that assistant as author.
+- Unrequested outward actions: pushing when asked to commit, opening or closing PRs, commenting on PRs or issues when asked only for status.
+- Scope creep: editing data or source files when asked to change configuration; writing code when asked for a CIP; committing notebooks, rendered media, exam drafts or private records.
+- Voice: PR and issue text written as if from a separate persona rather than the maintainer.
 
-The current CIP prompt says "plan first" for substantial work, but says nothing about bugs, small fixes, retrospective records, upstream routing, or CIP duplication.
+REQ-0010 and CIP-0015 enforce human `author`/`owner` in frontmatter, but say nothing about git history or the collaboration host, which is where these corrections happened.
 
 ## Detailed Description
 
-### Prompt rules
+### Rules for the canonical prompt
 
-Added to [`templates/prompts/context-specific/backlog.md`](../templates/prompts/context-specific/backlog.md) as "Backlog first", and cross-referenced from [`cip.md`](../templates/prompts/context-specific/cip.md) and [`coe.md`](../templates/prompts/context-specific/coe.md):
+Added to [`templates/prompts/always-apply/vibesafe_general.md`](../templates/prompts/always-apply/vibesafe_general.md) as a new section "Agent conduct in version control":
 
-1. **Before a non-trivial code change**, find or create the backlog task (or CIP/CoE) it belongs to. Commit it before the fix (on the default branch for standalone tasks; on the CIP work branch for CIP tasks — see CIP-001B "Backlog location").
-2. **Bugs**: create the bug task describing the observed failure first. If the failure is a governance or process error, write a CoE (CIP-0016) and spawn the task from it.
-3. **If a change was already made without a record**, create a retrospective task now, with a `retrospective: true` tag and a progress entry saying so. Do not leave the change undocumented.
-4. **Trivial changes** (typos, formatting, comment edits) need no task.
-5. **Owning repository**: if the fault lives in a dependency, record it there (backlog task in that repo if it uses VibeSafe and is local; otherwise an issue, created only when the human asks per REQ-0013). The local task references the upstream record and any temporary workaround is labelled as such.
-6. **Before creating a CIP**, list existing CIPs touching the same area (`./whats-next --cip-only`, grep titles and tags). Prefer extending or correcting an existing Proposed/Accepted CIP; create a new one only for a distinct concern, and link the two via `related_cips`.
-7. **Requirements** state outcomes only; if a draft mixes a method in, split it (method → CIP).
+**Attribution**
 
-### Advisory check
+- Never add AI assistants or tools as author, committer, or `Co-authored-by` in commits; never credit them in PR or issue text.
+- When applying a patch or branch drafted by another assistant session, rewrite its author to the human who accepts it and strip AI trailers before committing.
+- When adopting an external contributor's work, credit that person (commit author or trailer, backlog `owner`), not the maintainer.
+- Text posted on the maintainer's behalf is written in their voice; a follow-up comment does not read like a different person.
 
-`validate_vibesafe_structure.py --check-commit-traceability` (advisory, off by default in CI):
+**Outward-facing actions need an explicit request**
 
-- Scans the last *N* commits (default 30) on the current branch.
-- For each commit touching non-planning files (anything outside `cip/`, `backlog/`, `requirements/`, `coe/`, `tenets/`, docs), it looks for a planning reference: a CIP id (`CIP-XXXX`), a backlog id (`YYYY-MM-DD_slug`), a CoE id, or a planning file changed in the same or an earlier commit on the branch.
-- Reports unreferenced commits as information, with the suggestion to add a retrospective task.
-- Thresholds (minimum lines changed to count as non-trivial, paths to ignore) are configurable in `.vibesafe/traceability.yml`.
+| Asked to… | Not implied |
+|---|---|
+| commit | push |
+| push a branch | open a PR |
+| check a PR or issue | comment on it, close it, or merge it |
+| open a PR | merge it, or mark it ready if asked for a draft |
+| prepare a release | tag or publish it |
 
-`whats-next` shows a one-line count when the check finds unreferenced commits on the current branch.
+If an outward action seems useful, ask.
 
-### Retrospective tag
+**Scope**
 
-Backlog `tags` may include `retrospective`. `whats-next` lists retrospective tasks separately so they are visible as process debt rather than hidden among normal tasks. No schema change: `tags` already exists.
+- Touch only the files the request covers. If a fix elsewhere looks necessary, say so or record a backlog item (CIP-001E) instead of making it.
+- "Draft the CIP" means no code; "update the config" means no data or source changes.
+- Do not commit generated or private material — notebook outputs, rendered media, compiled documents, assessments and answers, personal records — unless asked. Suggest a `.gitignore` entry instead.
+- "Don't commit that" holds until the human says otherwise.
+
+**Status**
+
+- Committing a CIP, requirement or backlog task does not change its status (CIP-001C).
+
+### Tripwire: AI co-author trailers
+
+An optional `commit-msg` hook script, `scripts/hooks/commit-msg-no-ai-credit`, installed only when the project opts in (for example `.vibesafe/hooks.yml: commit_msg_no_ai_credit: true`, or by documenting `git config core.hooksPath`). It rejects a commit whose message contains a `Co-authored-by:` or `Signed-off-by:` trailer, or author line, matching a configurable list of AI identities (default patterns for common assistant names and their noreply addresses).
+
+The validator also gains an advisory `--check-git-attribution` mode that scans the last *N* commits (default 50) on the current branch for the same patterns and reports them. Advisory only: history is not rewritten automatically.
+
+### Imported patches
+
+Before `git am`/`git apply` of a patch from another assistant session, the prompt instructs the agent to read the `From:` header and trailers, and to commit with the human as author. The `--check-git-attribution` scan catches cases where this was missed.
 
 ### Tenet tensions
 
-- **Simplicity vs ceremony** — Trivial changes are exempt; the check is advisory and configurable.
-- **User autonomy** — Projects set what counts as trivial and which paths to ignore.
+- **User autonomy vs prescription** — The hook is opt-in; the prompt rules are guidance. Projects that credit tools deliberately can disable the check.
+- **Simplicity** — No new dependencies; the hook is a short shell script, and the validator scan uses `git log` via subprocess.
 
 ### Alternatives considered
 
-1. **Hard pre-commit block on code without a backlog** — Too heavy for exploratory work; rejected.
-2. **Rely on PR descriptions for traceability** — Not every change goes through a PR, and PR text is not a VibeSafe landmark; rejected.
+1. **Server-side enforcement only (branch protection, PR checks)** — Host-specific and too late; rejected as the primary mechanism.
+2. **Fold into CIP-0015** — CIP-0015 is Closed; reopening it would blur its record. Rejected.
 
 ## Implementation Plan
 
-1. **Validation first**: fixtures and tests for commit classification and reference detection.
-2. **Prompt rules** in `backlog.md`, cross-references in `cip.md` and `coe.md`; regenerate platform files.
-3. **Validator** `--check-commit-traceability` with `.vibesafe/traceability.yml`.
-4. **whats-next**: unreferenced-commit count and retrospective task listing.
-5. **Dogfood** on VibeSafe.
+1. **Validation first**: tests for the trailer patterns (match and non-match), the hook script, and the `--check-git-attribution` scan on a temporary repository.
+2. **Prompt section** in `vibesafe_general.md`; regenerate platform files through the installer.
+3. **Hook script** and opt-in install path in `install-minimal.sh`.
+4. **Validator mode** `--check-git-attribution`.
+5. **Dogfood** on VibeSafe itself.
 
 ## Backward Compatibility
 
-Additive and advisory. No new required fields.
+Additive. Hook and validator mode are opt-in or advisory; projects that do nothing see only new prompt guidance.
 
 ## Testing Strategy
 
-- Temporary-repository fixtures with referenced, unreferenced and trivial commits.
-- Config parsing tests (defaults, ignored paths).
-- `whats-next` output tests for the count and retrospective listing.
+- Unit tests for the identity patterns and trailer parsing.
+- Hook tests in a temporary git repository (rejects AI trailer; accepts human trailer).
+- Validator scan tests on fixture commits.
+- No network access.
 
 ## Related Requirements
 
-- [REQ-0014](../requirements/req0014_backlog-first-traceability.md)
-- [REQ-0006](../requirements/req0006_process-conformance-validation.md)
+- [REQ-0010](../requirements/req0010_human-authorship-attribution.md) — git/GitHub attribution criteria
+- [REQ-0013](../requirements/req0013_human-authorised-outward-actions.md) — outward actions, scope, commit is not status
 
 ## Implementation Status
 
-- [ ] Tests for commit classification and reference detection
-- [ ] Prompt rules "Backlog first"
-- [ ] Validator `--check-commit-traceability`
-- [ ] whats-next count and retrospective listing
+- [ ] Tests for attribution patterns, hook, validator scan
+- [ ] Prompt section "Agent conduct in version control"
+- [ ] Opt-in commit-msg hook
+- [ ] Validator `--check-git-attribution`
 - [ ] Dogfood on VibeSafe
 
 ## References
 
 - CoE `2026-12-23_recurring-agent-corrections`
-- CIP-0016 (CoE), CIP-0019 (coverage check), CIP-001B (backlog location)
+- CIP-0015 (frontmatter authorship enforcement), CIP-001C (main vs PR, session hygiene)
