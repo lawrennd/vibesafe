@@ -5,6 +5,8 @@
 # PHILOSOPHY: Install = Reinstall
 # - Always overwrite VibeSafe system files (templates, system READMEs, cursor rules, scripts)
 # - Always preserve user content (project README, user tasks/CIPs/tenets, .venv)
+# - Shared context files (CLAUDE.md, AGENTS.md, Copilot instructions): update only the
+#   marked VibeSafe section and preserve everything outside it
 
 # ANSI color codes for output
 GREEN='\033[0;32m'
@@ -298,6 +300,24 @@ EOL
 }
 
 # Function to setup the "What's Next" script
+# A legacy VibeSafe .venv holds PyYAML and, at most, python-frontmatter and the
+# packaging tools. Anything else means the venv belongs to the project, however
+# small it is, and must not be deleted.
+is_legacy_vibesafe_venv() {
+  local venv="$1"
+  local names
+  names=$("$venv/bin/python" -m pip list --format=freeze 2>/dev/null | cut -d= -f1 | tr 'A-Z_' 'a-z-') || return 1
+  echo "$names" | grep -qx "pyyaml" || return 1
+  local name
+  for name in $names; do
+    case "$name" in
+      pyyaml|python-frontmatter|pip|setuptools|wheel) ;;
+      *) return 1 ;;
+    esac
+  done
+  return 0
+}
+
 setup_whats_next() {
   echo "Setting up 'What's Next' script..."
   
@@ -327,13 +347,8 @@ setup_whats_next() {
     
     # Clean up old .venv if it's an orphaned VibeSafe venv
     if [ -d ".venv" ]; then
-      # Check if .venv looks like a VibeSafe venv (has PyYAML but is minimal)
       if [ -f ".venv/bin/python" ]; then
-        package_count=$(.venv/bin/pip list 2>/dev/null | wc -l || echo "0")
-        has_pyyaml=$(.venv/bin/pip show PyYAML 2>/dev/null | grep -c "Name: PyYAML" || echo "0")
-        
-        # If it has PyYAML and is minimal (< 15 packages), it's likely old VibeSafe
-        if [ "$has_pyyaml" -gt 0 ] && [ "$package_count" -lt 15 ]; then
+        if is_legacy_vibesafe_venv ".venv"; then
           if [ -d ".venv-vibesafe" ]; then
             # Orphaned .venv detected (likely from testing) - just warn
             echo -e "${YELLOW}⚠️  Note: Found orphaned .venv (old VibeSafe venv)${NC}"
@@ -531,6 +546,8 @@ cleanup_spurious_cursor_rules() {
     "project_tenet_LICENSE.mdc"
     "project_tenet_AUTHORS.mdc"
     "project_tenet_README.mdc"
+    "project_tenet_tenet_template.mdc"  # Generated from the tenet template
+    "project_tenet_vibesafe-tenets.mdc" # Combined VibeSafe tenets, not a tenet
     "project_tenet_index.mdc"
     "project_tenet_*-prompt.mdc"  # AI-requirements prompts
     "project_tenet_*-example.mdc" # AI-requirements examples
@@ -805,11 +822,86 @@ generate_cursor_rules() {
   echo "✅ Generated Cursor rules in $output_dir"
 }
 
+# Markers delimiting the VibeSafe-managed part of a shared context file
+# (CLAUDE.md, AGENTS.md, .github/copilot-instructions.md). Text outside the
+# markers belongs to the user and is never modified.
+VIBESAFE_SECTION_BEGIN="<!-- BEGIN VIBESAFE MANAGED SECTION (regenerated on install; edit outside it) -->"
+VIBESAFE_SECTION_END="<!-- END VIBESAFE MANAGED SECTION -->"
+
+# Write generated content into a context file without losing user content.
+#   $1 file holding the generated content   $2 target file
+#   $3 first line of files written by installers that predate the markers
+# - missing or empty target: create it
+# - one marked section:      replace only that section
+# - incomplete markers:      warn and leave the file alone
+# - pre-marker VibeSafe file: back it up, then replace it
+# - anything else:           keep it and append the section
+write_managed_section() {
+  local content_file="$1" target="$2" legacy_header="$3"
+  local section merged begins ends begin_line end_line
+  section="$(mktemp)"
+  merged="$(mktemp)"
+  {
+    echo "$VIBESAFE_SECTION_BEGIN"
+    cat "$content_file"
+    echo "$VIBESAFE_SECTION_END"
+  } > "$section"
+
+  if [ ! -s "$target" ]; then
+    cat "$section" > "$merged"
+  else
+    # tr: tolerate files checked out with CRLF line endings
+    begins=$(tr -d '\r' < "$target" | grep -Fxn -e "$VIBESAFE_SECTION_BEGIN" | cut -d: -f1)
+    ends=$(tr -d '\r' < "$target" | grep -Fxn -e "$VIBESAFE_SECTION_END" | cut -d: -f1)
+    begin_line="${begins%%[!0-9]*}"
+    end_line="${ends%%[!0-9]*}"
+
+    if [ -n "$begins$ends" ]; then
+      # Exactly one BEGIN followed by exactly one END, or we do not touch it
+      if [ -z "$begins" ] || [ -z "$ends" ] || [ "$begins" != "$begin_line" ] ||
+         [ "$ends" != "$end_line" ] || [ "$begin_line" -ge "$end_line" ]; then
+        echo -e "${YELLOW}Warning: $target has incomplete or repeated VibeSafe markers; left unchanged.${NC}"
+        echo "Restore one BEGIN/END marker pair, or remove the markers, then reinstall."
+        rm -f "$section" "$merged"
+        return 0
+      fi
+      {
+        awk -v n="$begin_line" 'NR < n' "$target"
+        cat "$section"
+        awk -v n="$end_line" 'NR > n' "$target"
+      } > "$merged"
+    elif [ "$(head -n 1 "$target" | tr -d '\r')" = "$legacy_header" ]; then
+      # The user may have edited this file since it was generated, so keep a copy
+      local backup="$target.pre-vibesafe-markers" n=1
+      while [ -e "$backup" ]; do
+        backup="$target.pre-vibesafe-markers.$n"
+        n=$((n + 1))
+      done
+      if ! cp "$target" "$backup"; then
+        echo -e "${YELLOW}Warning: could not back up $target; left unchanged.${NC}"
+        rm -f "$section" "$merged"
+        return 0
+      fi
+      echo "ℹ️  Previous $target saved as $backup (delete it if you had no edits of your own)"
+      cat "$section" > "$merged"
+    else
+      # awk 1 adds a final newline if the user's file lacks one
+      { awk 1 "$target"; echo ""; cat "$section"; } > "$merged"
+      echo "ℹ️  Kept your existing $target and added a VibeSafe section at the end"
+    fi
+  fi
+
+  # cat rather than mv, so symlinks and file permissions survive
+  cat "$merged" > "$target"
+  rm -f "$section" "$merged"
+}
+
 # Generate GitHub Copilot instructions
 generate_copilot_prompts() {
   local base_dir="${1:-.}"
   local prompts_dir="$base_dir/templates/prompts"
-  local output_file=".github/copilot-instructions.md"
+  local target_file=".github/copilot-instructions.md"
+  local output_file
   
   debug "Generating Copilot instructions from base prompts"
   
@@ -821,6 +913,9 @@ generate_copilot_prompts() {
   
   # Create output directory
   mkdir -p .github
+  
+  # Assemble in a temporary file, then merge into the target
+  output_file="$(mktemp)"
   
   # Start the combined file with a header
   {
@@ -857,14 +952,19 @@ generate_copilot_prompts() {
     done
   fi
   
-  echo "✅ Generated Copilot instructions at $output_file"
+  write_managed_section "$output_file" "$target_file" \
+    "# VibeSafe Project Guidelines for GitHub Copilot"
+  rm -f "$output_file"
+  
+  echo "✅ Generated Copilot instructions at $target_file"
 }
 
 # Generate Claude Code context files
 generate_claude_context() {
   local base_dir="${1:-.}"
   local prompts_dir="$base_dir/templates/prompts"
-  local output_file="CLAUDE.md"
+  local target_file="CLAUDE.md"
+  local output_file
   
   debug "Generating Claude Code project memory from base prompts"
   
@@ -873,6 +973,9 @@ generate_claude_context() {
     debug "No templates/prompts directory found, skipping Claude context generation"
     return 0
   fi
+  
+  # Assemble in a temporary file, then merge into the target
+  output_file="$(mktemp)"
   
   # Start the combined file with a header
   {
@@ -910,14 +1013,19 @@ generate_claude_context() {
     done
   fi
   
-  echo "✅ Generated Claude Code project memory at $output_file"
+  write_managed_section "$output_file" "$target_file" \
+    "# VibeSafe Project Memory for Claude Code"
+  rm -f "$output_file"
+  
+  echo "✅ Generated Claude Code project memory at $target_file"
 }
 
 # Generate Codex context files  
 generate_codex_context() {
   local base_dir="${1:-.}"
   local prompts_dir="$base_dir/templates/prompts"
-  local output_file="AGENTS.md"
+  local target_file="AGENTS.md"
+  local output_file
   
   debug "Generating Codex project documentation from base prompts"
   
@@ -926,6 +1034,9 @@ generate_codex_context() {
     debug "No templates/prompts directory found, skipping Codex context generation"
     return 0
   fi
+  
+  # Assemble in a temporary file, then merge into the target
+  output_file="$(mktemp)"
   
   # Start the combined file with a header
   {
@@ -963,7 +1074,11 @@ generate_codex_context() {
     done
   fi
   
-  echo "✅ Generated Codex project documentation at $output_file"
+  write_managed_section "$output_file" "$target_file" \
+    "# VibeSafe Project Documentation for Codex"
+  rm -f "$output_file"
+  
+  echo "✅ Generated Codex project documentation at $target_file"
 }
 
 # Generate generic AI context (fallback)
