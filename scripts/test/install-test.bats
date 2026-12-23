@@ -980,3 +980,57 @@ install_all_platforms() {
   [ "$(head -n 1 AGENTS.md)" = "# Shared notes" ]
   [ "$(grep -c "$SECTION_BEGIN" AGENTS.md)" -eq 1 ]
 }
+
+@test "CIP-001C: Generated .gitignore ignores both directory and symlinked .venv-vibesafe" {
+  git init -q -b main
+  VIBESAFE_SKIP_CLONE=true VIBESAFE_TEMPLATES_DIR="$ORIGINAL_DIR" VIBESAFE_INSTALL_WHATS_NEXT=false bash "$INSTALL_SCRIPT"
+
+  grep -Fxq ".venv-vibesafe" .gitignore
+  ! grep -Fxq ".venv-vibesafe/" .gitignore || return 1
+
+  local shared_venv
+  shared_venv="$(mktemp -d)"
+  rm -rf .venv-vibesafe
+  ln -s "$shared_venv" .venv-vibesafe
+  git check-ignore -q .venv-vibesafe
+  rm -rf "$shared_venv"
+}
+
+@test "CIP-001C: Pre-commit hook in a worktree uses main checkout .venv-vibesafe before poetry" {
+  mkdir -p main-repo/templates/scripts fakebin
+  git -C main-repo init -q -b main
+  git -C main-repo config user.name "Test Human"
+  git -C main-repo config user.email "test@example.invalid"
+  git -C main-repo config commit.gpgsign false
+
+  echo "# validator placeholder" > main-repo/templates/scripts/validate_vibesafe_structure.py
+  git -C main-repo add templates/scripts/validate_vibesafe_structure.py
+  git -C main-repo commit -q -m "initial"
+
+  mkdir -p main-repo/.venv-vibesafe/bin
+  cat > main-repo/.venv-vibesafe/bin/python << 'EOF'
+#!/bin/sh
+echo "Validation PASSED"
+exit 0
+EOF
+  chmod +x main-repo/.venv-vibesafe/bin/python
+
+  cat > fakebin/poetry << 'EOF'
+#!/bin/sh
+echo "POETRY_CALLED"
+exit 1
+EOF
+  chmod +x fakebin/poetry
+
+  cp "$ORIGINAL_DIR/templates/git-hooks/pre-commit" main-repo/.git/hooks/pre-commit
+  chmod +x main-repo/.git/hooks/pre-commit
+
+  git -C main-repo worktree add -q -b cip0001-test "$TEST_DIR/wt"
+  [ ! -e "$TEST_DIR/wt/.venv-vibesafe" ]
+
+  PATH="$TEST_DIR/fakebin:$PATH" run git -C "$TEST_DIR/wt" commit --allow-empty -m "commit from worktree"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Validation passed"* ]]
+  [[ "$output" != *"POETRY_CALLED"* ]]
+}
+
