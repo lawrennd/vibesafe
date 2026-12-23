@@ -3,7 +3,7 @@ author: "Neil Lawrence"
 created: "2026-10-28"
 id: "001B"
 last_updated: "2026-12-23"
-status: "Accepted"
+status: "In Progress"
 branch: "cip001B-cip-owned-work-branches"
 compressed: false
 related_requirements:
@@ -37,7 +37,7 @@ title: "CIP-Owned Work Branches for Concurrent Agent Work"
 
 - [x] Proposed - Initial idea documented (2026-10-28)
 - [x] Accepted - Approved, ready to start work (2026-12-23)
-- [ ] In Progress - Actively being implemented
+- [x] In Progress - Actively being implemented (2026-12-23, on branch cip001B-cip-owned-work-branches)
 - [ ] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
 - [ ] Rejected - Will not be implemented
@@ -334,7 +334,7 @@ Specifically, this CIP implements:
 - [ ] Phase 3: `whats-next` branch display and next-steps
 - [ ] Phase 4: Dogfood on VibeSafe itself after acceptance
 
-Backlog tasks for these phases will be created on the work branch after this CIP is Accepted (not while Proposed).
+Backlog tasks for these phases live on the work branch: `backlog/*/2026-12-23_cip001B-phase{0..4}-*.md`.
 
 ## References
 
