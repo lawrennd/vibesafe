@@ -111,10 +111,12 @@ Every installation is treated as a clean reinstall with predictable behavior:
 - System documentation: `backlog/README.md`, `cip/README.md`, etc.
 - Scripts: `whats-next`, `update_index.py`, installation scripts
 - AI context files: `.cursor/rules/*` (and `.ai/context/*` in future releases)
+- The marked VibeSafe section of `CLAUDE.md`, `AGENTS.md` and `.github/copilot-instructions.md`
 - AI-Requirements framework templates
 
 *🛡️ Always Preserved (Your Content):*
 - Project README: `README.md` (root level)
+- Anything you write outside the VibeSafe markers in `CLAUDE.md`, `AGENTS.md` and `.github/copilot-instructions.md`
 - Your tasks: `backlog/features/your-task.md`, etc.
 - Your CIPs: `cip0001.md`, `cip0002.md`, etc.
 - Your tenets: Actual project tenet files
