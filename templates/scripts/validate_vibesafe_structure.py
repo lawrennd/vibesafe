@@ -398,7 +398,7 @@ def check_cip_backlog_coverage(root_dir: str, result) -> None:
     whether at least one backlog task references each CIP via related_cips.
     Implements the CIP→backlog workflow traceability check (CIP-0019).
 
-    When a CIP declares a work ``branch`` (CIP-001B), its tasks may live on that
+    When a CIP declares a work ``branch`` (CIP-001C), its tasks may live on that
     branch instead of the current checkout: tasks found in either place count.
     If the declared branch is not available locally (or this is not a git
     checkout), the check reports info rather than a warning.
@@ -447,7 +447,7 @@ def check_cip_backlog_coverage(root_dir: str, result) -> None:
             result.add_warning(
                 f"CIP '{cip_id}' ({title}) is Accepted/In Progress but has no backlog "
                 f"tasks referencing it on this checkout or on its work branch '{branch}'. "
-                "Create its backlog tasks on that branch before implementing (CIP-001B).",
+                "Create its backlog tasks on that branch before implementing (CIP-001C).",
                 file_path,
             )
             continue
@@ -481,7 +481,7 @@ COMPONENT_SPECS = {
         'optional_fields': [
             'related_requirements', 'related_cips', 'blocked_by', 'superseded_by', 'tags',
             'github_issues', 'github_issue', 'github_prs', 'github_discussions',  # CIP-001A
-            'branch',  # CIP-001B
+            'branch',  # CIP-001C
         ],
         'allowed_status': ['Proposed', 'Accepted', 'In Progress', 'Implemented', 'Closed', 'Rejected', 'Deferred'],
         'links_to': ['related_requirements'],  # Bottom-up: CIPs → requirements
@@ -945,7 +945,7 @@ ACTIVE_CIP_STATUSES = ("Accepted", "In Progress")
 
 
 def validate_cip_branch(frontmatter, file_path, result):
-    """Advise on the optional CIP work-branch field (CIP-001B). Never an error.
+    """Advise on the optional CIP work-branch field (CIP-001C). Never an error.
 
     - ``branch`` present: should be named ``cip{id}-<slug>`` (hex id, case-insensitive).
     - Accepted / In Progress with no ``branch``: declaring one is encouraged.
@@ -958,13 +958,13 @@ def validate_cip_branch(frontmatter, file_path, result):
         if frontmatter.get('status') in ACTIVE_CIP_STATUSES:
             result.add_warning(
                 f"CIP is {frontmatter.get('status')} without a 'branch' field. Declaring the work branch "
-                f"(e.g. branch: \"cip{cip_id}-short-slug\") is encouraged so concurrent work is discoverable (CIP-001B).",
+                f"(e.g. branch: \"cip{cip_id}-short-slug\") is encouraged so concurrent work is discoverable (CIP-001C).",
                 file_path,
             )
         return
     if not re.match(rf'^cip{re.escape(cip_id)}-\S', str(branch), re.IGNORECASE):
         result.add_warning(
-            f"CIP branch '{branch}' does not follow the naming convention 'cip{cip_id}-<slug>' (CIP-001B).",
+            f"CIP branch '{branch}' does not follow the naming convention 'cip{cip_id}-<slug>' (CIP-001C).",
             file_path,
         )
 

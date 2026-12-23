@@ -1,12 +1,12 @@
 ---
-id: "2026-12-23_cip001B-phase0-status-buckets"
-title: "CIP-001B Phase 0: whats-next In Progress / Rejected / Deferred CIP buckets"
+id: "2026-12-23_cip001C-phase0-status-buckets"
+title: "CIP-001C Phase 0: whats-next In Progress / Rejected / Deferred CIP buckets"
 status: "Completed"
 priority: "High"
 created: "2026-12-23"
 last_updated: "2026-12-23"
 category: "features"
-related_cips: ["001B"]
+related_cips: ["001C"]
 owner: "Neil Lawrence"
 dependencies: []
 tags:
@@ -15,7 +15,7 @@ tags:
   - cip-status
 ---
 
-# Task: CIP-001B Phase 0 — whats-next status buckets
+# Task: CIP-001C Phase 0 — whats-next status buckets
 
 > Backlog tasks execute CIP HOW. Linked via `related_cips`.
 
@@ -39,12 +39,12 @@ Canonical copy is `templates/scripts/whats_next.py` (tests load it directly); `s
 
 ## Related
 
-- CIP: 001B
+- CIP: 001C
 - Bug: `backlog/bugs/2026-06-21_whats-next-missing-in-progress-cip-status.md`
 
 ## Progress Updates
 
 ### 2026-12-23
-Task created at Ready on the CIP-001B work branch after acceptance.
+Task created at Ready on the CIP-001C work branch after acceptance.
 
-Completed. Five tests written first (four failed as expected; the next-steps test already passed once fed data). `scan_cips` now uses a `CIP_STATUSES` tuple and `normalize_status`; a `_status_from_checklist` helper replaces the first-ticked-word regex (which mis-read "In Progress" as "in" and reported a cumulatively ticked CIP as Proposed). 243/243 tests pass. On VibeSafe itself, CIP-0011 and CIP-001A (both In Progress) reappear in `whats-next` alongside CIP-001B.
+Completed. Five tests written first (four failed as expected; the next-steps test already passed once fed data). `scan_cips` now uses a `CIP_STATUSES` tuple and `normalize_status`; a `_status_from_checklist` helper replaces the first-ticked-word regex (which mis-read "In Progress" as "in" and reported a cumulatively ticked CIP as Proposed). 243/243 tests pass. On VibeSafe itself, CIP-0011 and CIP-001A (both In Progress) reappear in `whats-next` alongside CIP-001C.

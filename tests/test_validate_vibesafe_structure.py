@@ -1757,7 +1757,7 @@ def _backlog_text(name: str, related_cips: list) -> str:
 
 
 class TestCipBranchField(unittest.TestCase):
-    """CIP-001B Phase 1: optional `branch` field on CIPs."""
+    """CIP-001C Phase 1: optional `branch` field on CIPs."""
 
     def _branch_warnings(self, cip_id, status, branch=None):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1775,7 +1775,7 @@ class TestCipBranchField(unittest.TestCase):
         self.assertEqual(self._branch_warnings("0001", "Accepted", "cip0001-work"), [])
 
     def test_branch_match_is_case_insensitive_on_hex(self):
-        self.assertEqual(self._branch_warnings("001B", "In Progress", "cip001b-work"), [])
+        self.assertEqual(self._branch_warnings("001C", "In Progress", "cip001c-work"), [])
 
     def test_mismatched_branch_warns(self):
         warnings = self._branch_warnings("0001", "Accepted", "feature-x")
@@ -1807,7 +1807,7 @@ class TestCipBranchField(unittest.TestCase):
 
 
 class TestCipBacklogCoverageBranchAware(unittest.TestCase):
-    """CIP-001B Phase 1: coverage follows the declared work branch."""
+    """CIP-001C Phase 1: coverage follows the declared work branch."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

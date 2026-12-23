@@ -1,12 +1,12 @@
 ---
-id: "2026-12-23_cip001B-phase4-dogfood"
-title: "CIP-001B Phase 4: dogfood the branch lifecycle on VibeSafe"
+id: "2026-12-23_cip001C-phase4-dogfood"
+title: "CIP-001C Phase 4: dogfood the branch lifecycle on VibeSafe"
 status: "In Progress"
 priority: "Medium"
 created: "2026-12-23"
 last_updated: "2026-12-23"
 category: "infrastructure"
-related_cips: ["001B"]
+related_cips: ["001C"]
 owner: "Neil Lawrence"
 dependencies: []
 tags:
@@ -15,28 +15,28 @@ tags:
   - branches
 ---
 
-# Task: CIP-001B Phase 4 — Dogfood
+# Task: CIP-001C Phase 4 — Dogfood
 
 > Backlog tasks execute CIP HOW. Linked via `related_cips`.
 
 ## Description
 
-Run CIP-001B under its own lifecycle and record what works and what grates, so the prompts and tooling get corrected before other projects adopt them.
+Run CIP-001C under its own lifecycle and record what works and what grates, so the prompts and tooling get corrected before other projects adopt them.
 
 ## Acceptance Criteria
 
 - [x] Acceptance committed to main with `branch` set (freeze point, `1d5c56a`)
-- [x] Work branch `cip001B-cip-owned-work-branches` created in sibling worktree `../vibesafe-cip001B`
+- [x] Work branch `cip001C-cip-owned-work-branches` created in sibling worktree `../vibesafe-cip001C`
 - [x] Backlog tasks created on the work branch only
 - [ ] All living CIP updates made on the work branch; main copy untouched until merge
 - [ ] Main merged into the branch when it moves (no rebase)
 - [ ] Merge back via PR, only when the author asks
 - [ ] Session-end tidy: worktree removed and branch deleted after merge
-- [ ] Friction points recorded below and fed back into CIP-001B before closing
+- [ ] Friction points recorded below and fed back into CIP-001C before closing
 
 ## Related
 
-- CIP: 001B
+- CIP: 001C
 
 ## Progress Updates
 
@@ -50,8 +50,8 @@ Friction (Phase 0 commit): the pre-commit hook blocks commits in a fresh worktre
 - The `.gitignore` entry `.venv-vibesafe/` (trailing slash) matches directories only, so the symlink shows as untracked; excluded locally via `.git/info/exclude` for now. The installer-generated `.gitignore` should use `.venv-vibesafe` without the slash.
 - Phase 2 session-start hygiene should include the worktree bootstrap (venv symlink or installer run), and the hook's fallback could prefer the main worktree's venv (`git rev-parse --git-common-dir`/../.venv-vibesafe) before Poetry.
 
-Phase 1 (`670c513`): from the main checkout, the validator no longer reports CIP-001B as lacking backlog tasks; it reads them from the work branch. Phase 2 session-start hygiene now tells agents to set up gitignored installs in a fresh worktree rather than bypass hooks.
+Phase 1 (`670c513`): from the main checkout, the validator no longer reports CIP-001C as lacking backlog tasks; it reads them from the work branch. Phase 2 session-start hygiene now tells agents to set up gitignored installs in a fresh worktree rather than bypass hooks.
 
-Friction (Phase 2 dogfood install): running the installer from local templates (`VIBESAFE_SKIP_CLONE=true VIBESAFE_TEMPLATES_DIR=$PWD VIBESAFE_INSTALL_WHATS_NEXT=false bash scripts/install-minimal.sh`) overwrote the tracked `cip/README.md` with `templates/cip/README.md`, dropping VibeSafe's own CIP list. Restored with `git restore`. The VibeSafe repo's `cip/README.md` is both a deployed system file and a hand-maintained index; that dual role is worth its own backlog item (not CIP-001B scope).
+Friction (Phase 2 dogfood install): running the installer from local templates (`VIBESAFE_SKIP_CLONE=true VIBESAFE_TEMPLATES_DIR=$PWD VIBESAFE_INSTALL_WHATS_NEXT=false bash scripts/install-minimal.sh`) overwrote the tracked `cip/README.md` with `templates/cip/README.md`, dropping VibeSafe's own CIP list. Restored with `git restore`. The VibeSafe repo's `cip/README.md` is both a deployed system file and a hand-maintained index; that dual role is worth its own backlog item (not CIP-001C scope).
 
 Friction (Phase 3): after a dogfood install, the worktree holds gitignored runtime copies under `scripts/`; editing `templates/scripts/whats_next.py` then fails `test_template_runtime_sync` until the runtime copy is refreshed (`cp templates/scripts/whats_next.py scripts/`). Expected behaviour of the sync test, but another fresh-worktree surprise.

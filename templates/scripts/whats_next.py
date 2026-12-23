@@ -531,7 +531,7 @@ def _git_worktrees_by_branch() -> Dict[str, str]:
 
 
 def annotate_cip_branches(cips_info: Dict[str, Any]) -> None:
-    """Add local git facts about declared CIP work branches (CIP-001B). Never touches the network.
+    """Add local git facts about declared CIP work branches (CIP-001C). Never touches the network.
 
     Sets ``cips_info['branch_context']`` to the current and default branch, and on each
     Accepted / In Progress CIP that declares ``branch``:
@@ -1555,7 +1555,7 @@ def generate_next_steps(git_info: Dict[str, Any], cips_info: Dict[str, Any],
     
     # Check for accepted CIPs that need implementation
     # Proper workflow: Accepted CIP → Break into backlog tasks → In Progress → Implement
-    # A CIP whose work branch already shows it In Progress needs no breakdown (CIP-001B).
+    # A CIP whose work branch already shows it In Progress needs no breakdown (CIP-001C).
     if cips_info and cips_info.get('by_status') and cips_info['by_status'].get('accepted'):
         awaiting = [c for c in cips_info['by_status']['accepted']
                     if normalize_status(str(c.get('branch_status', 'accepted'))) == 'accepted']

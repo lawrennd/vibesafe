@@ -305,7 +305,7 @@ git commit -m "Complete backlog task: 2025-07-26_feature-name"
 - **Collaboration**: Others can follow your progress
 - **Documentation**: Commit messages tell the story of development
 
-### 9. Branches, Worktrees and Sessions (CIP-001B)
+### 9. Branches, Worktrees and Sessions (CIP-001C)
 
 **🌿 Default branch or PR?**
 

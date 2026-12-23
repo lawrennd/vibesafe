@@ -168,7 +168,7 @@ Text
                 os.chdir(cwd)
 
     def test_scan_cips_has_all_status_buckets(self):
-        """CIP-001B Phase 0: every CIP status allowed by the validator has a bucket."""
+        """CIP-001C Phase 0: every CIP status allowed by the validator has a bucket."""
         info = self._scan_cips_in({})
         self.assertEqual(
             set(info["by_status"]),
@@ -176,7 +176,7 @@ Text
         )
 
     def test_scan_cips_frontmatter_buckets_each_status(self):
-        """CIP-001B Phase 0: In Progress, Rejected and Deferred CIPs are no longer dropped."""
+        """CIP-001C Phase 0: In Progress, Rejected and Deferred CIPs are no longer dropped."""
         def cip(cid, status):
             return (
                 f'---\nid: "{cid}"\ntitle: "T{cid}"\nstatus: "{status}"\n'
@@ -203,7 +203,7 @@ Text
         self.assertEqual(info["by_status"]["in_progress"][0]["title"], "T0003")
 
     def test_scan_cips_regex_fallback_multiword_and_latest_checked(self):
-        """CIP-001B Phase 0: without frontmatter, the last ticked status wins and multi-word statuses parse."""
+        """CIP-001C Phase 0: without frontmatter, the last ticked status wins and multi-word statuses parse."""
         info = self._scan_cips_in({
             "cip0001.md": (
                 "# CIP-0001: Template Style\n\n## Status\n\n"
@@ -663,12 +663,12 @@ def test_main_runs_update_scripts_when_enabled():
 
 
 def test_main_displays_in_progress_rejected_deferred_cips():
-    """CIP-001B Phase 0: In Progress CIPs are listed; Rejected/Deferred are counted."""
+    """CIP-001C Phase 0: In Progress CIPs are listed; Rejected/Deferred are counted."""
     cips_info = {
         'total': 4, 'with_frontmatter': 4, 'without_frontmatter': [],
         'by_status': {
             'proposed': [], 'accepted': [], 'implemented': [], 'closed': [],
-            'in_progress': [{'id': 'cip001B', 'title': 'Work Branches'}],
+            'in_progress': [{'id': 'cip001C', 'title': 'Work Branches'}],
             'rejected': [{'id': 'cip0003', 'title': 'Gist'}],
             'deferred': [{'id': 'cip000D', 'title': 'Refactor'}, {'id': 'cip000E', 'title': 'Other'}],
         },
@@ -696,20 +696,20 @@ def test_main_displays_in_progress_rejected_deferred_cips():
 
     printed = "\n".join(str(c.args[0]) for c in mock_print.call_args_list if c.args)
     assert re.search(r"In Progress:\S* 1\b", printed)
-    assert "cip001B: Work Branches" in printed
+    assert "cip001C: Work Branches" in printed
     assert re.search(r"Rejected: 1\b", printed)
     assert re.search(r"Deferred: 2\b", printed)
 
 
 def test_generate_next_steps_uses_in_progress_cips_from_scan():
-    """CIP-001B Phase 0: next-steps recommend continuing an In Progress CIP."""
+    """CIP-001C Phase 0: next-steps recommend continuing an In Progress CIP."""
     cips_info = {'by_status': {
         'proposed': [], 'accepted': [], 'implemented': [], 'closed': [], 'rejected': [], 'deferred': [],
-        'in_progress': [{'id': 'cip001B', 'title': 'Work Branches'}],
+        'in_progress': [{'id': 'cip001C', 'title': 'Work Branches'}],
     }}
     with mock.patch('scripts.whats_next.scan_coes', return_value={}):
         steps = generate_next_steps({}, cips_info, {'by_status': {}}, {'has_framework': True, 'has_template': True})
-    assert any("Continue implementing CIP cip001B" in s for s in steps)
+    assert any("Continue implementing CIP cip001C" in s for s in steps)
 
 
 def test_cmd_args_compression_check_no_candidates():
@@ -2709,7 +2709,7 @@ spawned_requirements: []
             shutil.rmtree(td)
 
 
-# --- CIP-001B Phase 3: branch display and next steps ---------------------------
+# --- CIP-001C Phase 3: branch display and next steps ---------------------------
 
 def _cip_md(cid, status, branch=None):
     branch_line = f'branch: "{branch}"\n' if branch else ""

@@ -1,21 +1,21 @@
 ---
-id: "2026-12-23_cip001B-phase3-whats-next-branch"
-title: "CIP-001B Phase 3: whats-next branch display and next-steps"
+id: "2026-12-23_cip001C-phase3-whats-next-branch"
+title: "CIP-001C Phase 3: whats-next branch display and next-steps"
 status: "Completed"
 priority: "Medium"
 created: "2026-12-23"
 last_updated: "2026-12-23"
 category: "features"
-related_cips: ["001B"]
+related_cips: ["001C"]
 owner: "Neil Lawrence"
-dependencies: ["2026-12-23_cip001B-phase0-status-buckets", "2026-12-23_cip001B-phase1-validator-branch"]
+dependencies: ["2026-12-23_cip001C-phase0-status-buckets", "2026-12-23_cip001C-phase1-validator-branch"]
 tags:
   - backlog
   - whats-next
   - branches
 ---
 
-# Task: CIP-001B Phase 3 — whats-next branch display
+# Task: CIP-001C Phase 3 — whats-next branch display
 
 > Backlog tasks execute CIP HOW. Linked via `related_cips`.
 
@@ -42,12 +42,12 @@ Show where in-flight CIP work lives, from any checkout, without network access o
 
 ## Related
 
-- CIP: 001B, CIP: 000A
+- CIP: 001C, CIP: 000A
 
 ## Progress Updates
 
 ### 2026-12-23
-Task created at Ready on the CIP-001B work branch after acceptance.
+Task created at Ready on the CIP-001C work branch after acceptance.
 
 ### 2026-12-23
-Completed. Eleven tests written first (nine failing), then implemented. Full suite 270 passed. Checked by hand from both checkouts: on main, CIP-001B shows its branch, "In Progress on branch" and its worktree, with a landmark note and a "use its worktree" step; on the work branch, no switch suggestion.
+Completed. Eleven tests written first (nine failing), then implemented. Full suite 270 passed. Checked by hand from both checkouts: on main, CIP-001C shows its branch, "In Progress on branch" and its worktree, with a landmark note and a "use its worktree" step; on the work branch, no switch suggestion.
