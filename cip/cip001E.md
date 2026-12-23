@@ -6,20 +6,23 @@ last_updated: "2026-12-23"
 status: "Proposed"
 compressed: false
 related_requirements:
-  - "0015"  # Test Integrity and Coverage Preservation
+  - "0014"  # Changes Traceable to Prior Planning in the Owning Repository
+  - "0006"  # Automated Process Conformance Validation
 related_cips:
-  - "0011"  # Validation-led structure validator
-  - "001B"  # CIP-Owned Work Branches (PR route)
-  - "001C"  # Agent conduct (merge needs explicit request)
+  - "0016"  # CoE process
+  - "0019"  # CIP-Backlog Coverage Check
+  - "001C"  # CIP-Owned Work Branches (backlog location)
+  - "001A"  # Optional GitHub integration (cross-repo issues)
 tags:
-  - testing
-  - coverage
-  - agents
+  - backlog
+  - coe
+  - traceability
+  - cross-repo
   - prompts
-title: "Test Integrity and Coverage Gates"
+title: "Backlog-First Changes and Routing to the Owning Repository"
 ---
 
-# CIP-001E: Test Integrity and Coverage Gates
+# CIP-001E: Backlog-First Changes and Routing to the Owning Repository
 
 > **Note**: CIPs describe HOW to achieve requirements (WHAT).
 > Use `related_requirements` to link to the requirements this CIP implements.
@@ -38,92 +41,93 @@ title: "Test Integrity and Coverage Gates"
 
 ## Summary
 
-Tell agents plainly that a failing test is evidence, not an obstacle: no loosening tolerances, skipping, deleting, or rewriting expected values without human agreement. Require a local test run before a PR or merge. Let projects declare coverage expectations in `.vibesafe/testing.yml` that `whats-next` can surface and agents must check before offering a PR.
+Make "record it, then change it" the default for agents: a backlog task (or CoE for process failures) before any non-trivial code change, a retrospective task when that was skipped, a check for existing CIPs before creating a new one, and routing to the repository that owns the faulty code. Add an advisory check that flags recent code commits with no linked planning artifact.
 
-**Which requirements does this CIP address?** REQ-0015.
+**Which requirements does this CIP address?** REQ-0014 (primary), REQ-0006 (advisory conformance check).
 
 ## Motivation
 
-CoE `2026-12-23_recurring-agent-corrections` records:
+CoE `2026-12-23_recurring-agent-corrections` records repeated corrections:
 
-- A numerical tolerance loosened until a test passed, where the discrepancy (around 1e-2) indicated a real error.
-- A PR merged with poor patch coverage.
-- Merges performed before the locally suggested tests had been run.
-- Repeated requests to reach a coverage level (for example 80%) before submitting a PR.
+- Fixes made directly, followed by "never do that, always backlog first" and a request for a retrospective backlog.
+- Bugs fixed with no bug record: "CoE and backlog the bug first", "make sure there's a proper backlog for the bug alongside the fix".
+- Workarounds applied in a downstream project for a fault in an upstream library, instead of a backlog in the library.
+- New CIPs opened in parallel with an existing CIP that should have been extended or corrected.
+- Requirements mixing an outcome with a method, needing to be split.
 
-The current general prompt says "test before committing" and "coverage maintained or improved", but does not forbid weakening tests and gives agents no project-specific threshold to check.
+The current CIP prompt says "plan first" for substantial work, but says nothing about bugs, small fixes, retrospective records, upstream routing, or CIP duplication.
 
 ## Detailed Description
 
 ### Prompt rules
 
-New section "Test integrity" in [`templates/prompts/always-apply/vibesafe_general.md`](../templates/prompts/always-apply/vibesafe_general.md):
+Added to [`templates/prompts/context-specific/backlog.md`](../templates/prompts/context-specific/backlog.md) as "Backlog first", and cross-referenced from [`cip.md`](../templates/prompts/context-specific/cip.md) and [`coe.md`](../templates/prompts/context-specific/coe.md):
 
-1. **Never make a failing test pass by weakening it.** Do not loosen tolerances, add skips/xfails, delete assertions or tests, or regenerate expected values from current output — unless the human agrees the specification was wrong. Then record why (commit message and backlog/CIP).
-2. **Report failures honestly.** State the discrepancy, its size, and the likely cause. A "fix" that changes only the test needs to be called out as such.
-3. **Run the local suite before a PR or a merge** — the project's documented command, or `.vibesafe/testing.yml: test_command`.
-4. **Check coverage before offering a PR** when the project declares expectations; report the numbers in the PR description.
-5. **Merging remains an explicit human request** (CIP-001C); low coverage or failing tests are reported, not merged over.
+1. **Before a non-trivial code change**, find or create the backlog task (or CIP/CoE) it belongs to. Commit it before the fix (on the default branch for standalone tasks; on the CIP work branch for CIP tasks — see CIP-001C "Backlog location").
+2. **Bugs**: create the bug task describing the observed failure first. If the failure is a governance or process error, write a CoE (CIP-0016) and spawn the task from it.
+3. **If a change was already made without a record**, create a retrospective task now, with a `retrospective: true` tag and a progress entry saying so. Do not leave the change undocumented.
+4. **Trivial changes** (typos, formatting, comment edits) need no task.
+5. **Owning repository**: if the fault lives in a dependency, record it there (backlog task in that repo if it uses VibeSafe and is local; otherwise an issue, created only when the human asks per REQ-0013). The local task references the upstream record and any temporary workaround is labelled as such.
+6. **Before creating a CIP**, list existing CIPs touching the same area (`./whats-next --cip-only`, grep titles and tags). Prefer extending or correcting an existing Proposed/Accepted CIP; create a new one only for a distinct concern, and link the two via `related_cips`.
+7. **Requirements** state outcomes only; if a draft mixes a method in, split it (method → CIP).
 
-### Project configuration
+### Advisory check
 
-Optional `.vibesafe/testing.yml`, following the `.vibesafe/documentation.yml` convention:
+`validate_vibesafe_structure.py --check-commit-traceability` (advisory, off by default in CI):
 
-```yaml
-test_command: "pytest -q"
-coverage_command: "pytest --cov=src --cov-report=json"
-coverage_report: "coverage.json"   # JSON report path (coverage.py format)
-min_total_coverage: 80              # optional, percent
-min_patch_coverage: 80              # optional, percent for changed lines
-```
+- Scans the last *N* commits (default 30) on the current branch.
+- For each commit touching non-planning files (anything outside `cip/`, `backlog/`, `requirements/`, `coe/`, `tenets/`, docs), it looks for a planning reference: a CIP id (`CIP-XXXX`), a backlog id (`YYYY-MM-DD_slug`), a CoE id, or a planning file changed in the same or an earlier commit on the branch.
+- Reports unreferenced commits as information, with the suggestion to add a retrospective task.
+- Thresholds (minimum lines changed to count as non-trivial, paths to ignore) are configurable in `.vibesafe/traceability.yml`.
 
-All keys optional. With no file, behaviour is unchanged.
+`whats-next` shows a one-line count when the check finds unreferenced commits on the current branch.
 
-### whats-next
+### Retrospective tag
 
-When `.vibesafe/testing.yml` exists and `coverage_report` is present and readable, `whats-next` shows total coverage against `min_total_coverage` and recommends attention when below. It does not run tests itself (no side effects, no slow status).
-
-Patch coverage is reported only when the agent or CI computes it (for example with `diff-cover`); VibeSafe does not add that dependency, but the prompt names the threshold so agents know what to check.
+Backlog `tags` may include `retrospective`. `whats-next` lists retrospective tasks separately so they are visible as process debt rather than hidden among normal tasks. No schema change: `tags` already exists.
 
 ### Tenet tensions
 
-- **Simplicity** — Configuration is optional; no new dependencies; `whats-next` reads an existing report rather than running tools.
-- **User autonomy** — Thresholds are the project's choice; none are imposed.
-- **Validation-led development** — This CIP protects the meaning of validators, which the tenet depends on.
+- **Simplicity vs ceremony** — Trivial changes are exempt; the check is advisory and configurable.
+- **User autonomy** — Projects set what counts as trivial and which paths to ignore.
 
 ### Alternatives considered
 
-1. **VibeSafe runs coverage itself** — Tool- and language-specific, slow; rejected.
-2. **Detect weakened tolerances automatically** — Possible heuristics (diffs that only touch `rtol`/`atol`/`skip`), but noisy; deferred to a possible later advisory.
+1. **Hard pre-commit block on code without a backlog** — Too heavy for exploratory work; rejected.
+2. **Rely on PR descriptions for traceability** — Not every change goes through a PR, and PR text is not a VibeSafe landmark; rejected.
 
 ## Implementation Plan
 
-1. **Validation first**: tests for `testing.yml` parsing and coverage-report reading (present, absent, malformed).
-2. **Prompt section** "Test integrity"; regenerate platform files.
-3. **whats-next** coverage display and recommendation.
-4. **Dogfood**: add `.vibesafe/testing.yml` to VibeSafe using its existing coverage script.
+1. **Validation first**: fixtures and tests for commit classification and reference detection.
+2. **Prompt rules** in `backlog.md`, cross-references in `cip.md` and `coe.md`; regenerate platform files.
+3. **Validator** `--check-commit-traceability` with `.vibesafe/traceability.yml`.
+4. **whats-next**: unreferenced-commit count and retrospective task listing.
+5. **Dogfood** on VibeSafe.
 
 ## Backward Compatibility
 
-Additive. Projects without `.vibesafe/testing.yml` see only new prompt guidance.
+Additive and advisory. No new required fields.
 
 ## Testing Strategy
 
-- Config and report parsing unit tests with fixtures.
-- `whats-next` output tests above and below threshold.
+- Temporary-repository fixtures with referenced, unreferenced and trivial commits.
+- Config parsing tests (defaults, ignored paths).
+- `whats-next` output tests for the count and retrospective listing.
 
 ## Related Requirements
 
-- [REQ-0015](../requirements/req0015_test-integrity.md)
+- [REQ-0014](../requirements/req0014_backlog-first-traceability.md)
+- [REQ-0006](../requirements/req0006_process-conformance-validation.md)
 
 ## Implementation Status
 
-- [ ] Tests for config and report parsing
-- [ ] Prompt section "Test integrity"
-- [ ] whats-next coverage display
-- [ ] Dogfood `.vibesafe/testing.yml`
+- [ ] Tests for commit classification and reference detection
+- [ ] Prompt rules "Backlog first"
+- [ ] Validator `--check-commit-traceability`
+- [ ] whats-next count and retrospective listing
+- [ ] Dogfood on VibeSafe
 
 ## References
 
 - CoE `2026-12-23_recurring-agent-corrections`
-- Tenet: validation-led-development
+- CIP-0016 (CoE), CIP-0019 (coverage check), CIP-001C (backlog location)
