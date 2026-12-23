@@ -104,6 +104,7 @@ last_updated: "2025-07-26"
 **✅ ALWAYS:**
 - Check current working directory (`pwd`)
 - Verify you're in the right branch (`git branch`)
+- If the work belongs to an accepted CIP that declares `branch`, be on that branch (a worktree of it is fine); do not implement CIP work on the default branch
 - Understand what type of files you're working with (system vs user)
 - Ask for clarification if unsure about environment or scope
 
@@ -304,12 +305,39 @@ git commit -m "Complete backlog task: 2025-07-26_feature-name"
 - **Collaboration**: Others can follow your progress
 - **Documentation**: Commit messages tell the story of development
 
+### 9. Branches, Worktrees and Sessions (CIP-001B)
+
+**🌿 Default branch or PR?**
+
+| Change | Route to the default branch |
+|---|---|
+| Proposed CIP, acceptance commit, requirements, CoEs, deferred or standalone backlog tasks | Direct commit (locks numbering and record) |
+| Implementation code, tests, CIP living updates from a work branch | PR from the work branch |
+| Releases | PR (or release branch), never a direct push |
+
+Pushing and opening PRs are outward actions: do them only when the human asks.
+
+**🔀 Integrating**: when the default branch has moved, merge it into the CIP work branch (`git merge <default>`). Rebase only if the CIP's author asks. Never force-push by default. Do not merge mid-way through uncommitted work.
+
+**▶️ Session start** (before touching a CIP):
+1. Fetch and check whether the default branch is up to date with its remote
+2. Check the working tree is clean, or that uncommitted changes are understood and preserved; never discard or overwrite them to "get clean", and restore stashes from the stash, not from memory
+3. If the CIP declares `branch`, switch to it or its worktree, and merge the default branch in if it has moved
+4. If the work spans repositories, check each one is on its expected branch and up to date
+5. A fresh worktree does not contain gitignored installs (such as `.venv-vibesafe`); set them up before committing rather than bypassing hooks with `--no-verify`
+
+**⏹️ Session end** (when pausing, or after the CIP merges):
+1. Everything intended is committed; push or open a PR only if asked
+2. The default-branch checkout is back on the default branch
+3. After confirming nothing unmerged remains, remove merged worktrees (`git worktree remove`, `git worktree prune`) and delete merged branches
+
 ## 🎯 Quick Reference
 
 | Action | Rule | Example |
 |--------|------|---------|
 | **Git Add** | Always surgical | `git add backlog/features/task.md` |
 | **Git Commit** | Regular checkpoints | After backlogs, CIPs, before refactoring |
+| **CIP Work** | On the CIP's branch | `branch: cip000F-slug` → work there; merge default in |
 | **Python Exec** | Verify environment first | `which python3` then ask if unsure |
 | **Create Task** | Confirm date | "Today is 2025-12-23, correct?" |
 | **File Changes** | Know system vs user | Check file classification guides |

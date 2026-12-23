@@ -152,14 +152,43 @@ The frontmatter `status:` takes the same values (plus `Rejected` and `Deferred`)
 
 **Why?** Wait for design approval before creating specific implementation tasks. This avoids wasted effort if the CIP changes or is rejected.
 
-### 5. Branch Naming Convention
+Once the CIP has a work branch (section 5), create the tasks for work starting now **on that branch**, after the fork. Tasks for deferred work, or standalone tasks with no CIP work branch, go on the default branch. See the backlog prompt's "Backlog location" table.
 
-*Rule*: Name branches after the CIP they implement.
+### 4a. Committing Is Not a Status Change
+
+*Rule*: Committing a CIP, requirement, or backlog task records it; it does not advance it.
+
+```
+✅ "Commit the CIP" → commit it on the default branch, status stays Proposed
+✅ Human says "accept CIP-000F" → separate commit: status Accepted + branch field
+❌ Committing a Proposed CIP to lock its number and ticking Accepted at the same time
+```
+
+Acceptance is a human decision, recorded in its own commit.
+
+### 5. CIP Work Branches (CIP-001B)
+
+*Rule*: Accepted CIPs are implemented on their own branch, named after the CIP. The default-branch copy of the CIP is a frozen landmark.
 
 ```
 ✅ git checkout -b cip000F-refactor-authentication
 ❌ git checkout -b auth-refactor
 ```
+
+**Lifecycle**:
+
+1. **Proposed** — commit the CIP on the default branch (locks the number, review landmark).
+2. **Accepted** — the human accepts; set `status: Accepted` and `branch: "cipXXXX-short-slug"` in one commit on the default branch. That commit is the freeze point.
+3. **Fork** — create the work branch from that commit. A git worktree of it is the recommended checkout.
+4. **Work on the branch** — backlog tasks, status → In Progress, implementation checklist, design refinements, code.
+5. **Integrate** — when the default branch moves, `git merge <default>` into the work branch. Rebase only if the CIP's author asks; never force-push by default.
+6. **Return** — a PR (opened only when the human asks) brings the living CIP, tasks and code back to the default branch.
+
+**Default-branch freeze**: after acceptance, do not edit that CIP file on the default branch until the work merges, except to mark it Rejected or Deferred, set `blocked_by` / `superseded_by`, or correct a wrong `branch` name.
+
+**Sessions**: one primary session (human or agent) per CIP branch unless the author coordinates. Different CIPs proceed in parallel on their own branches. The rule is "be on the CIP's branch", not "be in a particular directory".
+
+**Checking**: `branch` is optional but encouraged. The validator warns when it is missing on Accepted / In Progress CIPs or does not match `cip{id}-…`, and looks for the CIP's backlog tasks on the declared branch as well as the current checkout.
 
 ### 6. Commit Messages
 
@@ -206,8 +235,9 @@ Natural Breakpoints:
 1. ✋ After creating a CIP (status: Proposed)
    → Pause: Let user review the design before accepting
 
-2. ✋ After accepting a CIP (status: Proposed → Accepted)
-   → Pause: Ask if user wants to create backlog tasks now
+2. ✋ After accepting a CIP (status: Proposed → Accepted, `branch` set, committed on default)
+   → Pause: Ask if user wants to start now; if so, create the work branch (or worktree) first,
+     then create backlog tasks on it
 
 3. ✋ After creating backlog tasks (status: Accepted → In Progress)
    → Pause: Let user review progress before implementing
@@ -238,7 +268,7 @@ Natural Breakpoints:
 **Do this:**
 ```
 ✅ Create CIP (Proposed) → 🛑 PAUSE (user reviews design)
-✅ Accept CIP (Proposed → Accepted) → 🛑 PAUSE (ask about creating tasks)
+✅ Accept CIP (Proposed → Accepted + branch) → 🛑 PAUSE (ask about forking the branch and creating tasks)
 ✅ Create tasks & start (Accepted → In Progress) → 🛑 PAUSE (user reviews progress)
 ✅ Complete implementation (In Progress → Implemented) → 🛑 PAUSE (user tests/validates)
 ✅ Validate & close (Implemented → Closed) → ✅ CIP complete!

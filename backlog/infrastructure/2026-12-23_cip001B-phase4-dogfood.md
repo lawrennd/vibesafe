@@ -49,3 +49,7 @@ Friction (Phase 0 commit): the pre-commit hook blocks commits in a fresh worktre
 
 - The `.gitignore` entry `.venv-vibesafe/` (trailing slash) matches directories only, so the symlink shows as untracked; excluded locally via `.git/info/exclude` for now. The installer-generated `.gitignore` should use `.venv-vibesafe` without the slash.
 - Phase 2 session-start hygiene should include the worktree bootstrap (venv symlink or installer run), and the hook's fallback could prefer the main worktree's venv (`git rev-parse --git-common-dir`/../.venv-vibesafe) before Poetry.
+
+Phase 1 (`670c513`): from the main checkout, the validator no longer reports CIP-001B as lacking backlog tasks; it reads them from the work branch. Phase 2 session-start hygiene now tells agents to set up gitignored installs in a fresh worktree rather than bypass hooks.
+
+Friction (Phase 2 dogfood install): running the installer from local templates (`VIBESAFE_SKIP_CLONE=true VIBESAFE_TEMPLATES_DIR=$PWD VIBESAFE_INSTALL_WHATS_NEXT=false bash scripts/install-minimal.sh`) overwrote the tracked `cip/README.md` with `templates/cip/README.md`, dropping VibeSafe's own CIP list. Restored with `git restore`. The VibeSafe repo's `cip/README.md` is both a deployed system file and a hand-maintained index; that dual role is worth its own backlog item (not CIP-001B scope).

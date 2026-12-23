@@ -330,7 +330,7 @@ Specifically, this CIP implements:
 - [x] Design documented (this CIP, Proposed)
 - [x] Phase 0: `whats-next` In Progress / Rejected / Deferred buckets
 - [x] Phase 1: Validator `branch` field + CIP-0019 coverage adjustment
-- [ ] Phase 2: Templates and agent prompts
+- [x] Phase 2: Templates and agent prompts
 - [ ] Phase 3: `whats-next` branch display and next-steps
 - [ ] Phase 4: Dogfood on VibeSafe itself after acceptance
 
