@@ -38,6 +38,7 @@ Each CIP can have one of the following statuses:
 - [CIP-0001](./cip0001.md):
 - [CIP-0018](./cip0018.md): Global Claude Code Context File (~/.claude/CLAUDE.md)
 - [CIP-0019](./cip0019.md): CIP-Backlog Coverage Check in validate_vibesafe_structure.py
+- [CIP-001B](./cip001B.md): Native Claude Code and Codex Setup
 
 ## Creating a Good CIP
 
