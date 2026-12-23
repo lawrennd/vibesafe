@@ -14,6 +14,7 @@ import io
 from contextlib import redirect_stdout
 from unittest import mock
 from pathlib import Path
+from typing import Optional
 
 # Add repo root to path so we can import test_support
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -1557,7 +1558,8 @@ related_cips: [{cips_yaml}]
                     pass
             # Inspect the ValidationResult passed to print_results
             result_arg = mock_print.call_args[0][0]
-            self.assertFalse(result_arg.has_warnings())
+            coverage_warnings = [m for m, _p in result_arg.warnings if "backlog tasks" in m]
+            self.assertEqual(coverage_warnings, [])
 
     def test_strict_mode_exits_1_on_uncovered_cip(self):
         """--strict escalates coverage warning to failing exit code."""
@@ -1718,6 +1720,184 @@ class TestGitHubRefNormalization(unittest.TestCase):
             self.assertIsNotNone(fm)
             self.assertFalse(result.has_errors())
             self.assertFalse(result.has_warnings())
+
+
+def _cip_text(cip_id: str, status: str, branch: Optional[str] = None) -> str:
+    branch_line = f'branch: "{branch}"\n' if branch is not None else ""
+    return (
+        "---\n"
+        f'id: "{cip_id}"\n'
+        f'title: "CIP {cip_id}"\n'
+        f'status: "{status}"\n'
+        f"{branch_line}"
+        'author: "Neil Lawrence"\n'
+        'created: "2026-12-23"\n'
+        'last_updated: "2026-12-23"\n'
+        "---\n\n"
+        f"# CIP-{cip_id}: CIP {cip_id}\n"
+    )
+
+
+def _backlog_text(name: str, related_cips: list) -> str:
+    cips_yaml = ", ".join(f'"{c}"' for c in related_cips)
+    return (
+        "---\n"
+        f'id: "{name}"\n'
+        f'title: "Task {name}"\n'
+        'status: "Ready"\n'
+        'priority: "Medium"\n'
+        'created: "2026-12-23"\n'
+        'last_updated: "2026-12-23"\n'
+        'category: "features"\n'
+        'owner: "Neil Lawrence"\n'
+        f"related_cips: [{cips_yaml}]\n"
+        "---\n\n"
+        f"# Task: {name}\n"
+    )
+
+
+class TestCipBranchField(unittest.TestCase):
+    """CIP-001B Phase 1: optional `branch` field on CIPs."""
+
+    def _branch_warnings(self, cip_id, status, branch=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / f"cip{cip_id}.md"
+            path.write_text(_cip_text(cip_id, status, branch), encoding="utf-8")
+            result = ValidationResult()
+            validate_yaml_frontmatter('cip', str(path), result)
+            self.assertFalse(result.has_errors(), result.errors)
+            return [m for m, _p in result.warnings if "branch" in m.lower()]
+
+    def test_branch_is_optional_cip_field(self):
+        self.assertIn('branch', COMPONENT_SPECS['cip']['optional_fields'])
+
+    def test_matching_branch_no_warning(self):
+        self.assertEqual(self._branch_warnings("0001", "Accepted", "cip0001-work"), [])
+
+    def test_branch_match_is_case_insensitive_on_hex(self):
+        self.assertEqual(self._branch_warnings("001B", "In Progress", "cip001b-work"), [])
+
+    def test_mismatched_branch_warns(self):
+        warnings = self._branch_warnings("0001", "Accepted", "feature-x")
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("cip0001-", warnings[0])
+
+    def test_branch_for_other_cip_warns(self):
+        self.assertEqual(len(self._branch_warnings("0001", "Accepted", "cip0002-work")), 1)
+
+    def test_accepted_without_branch_advises(self):
+        warnings = self._branch_warnings("0001", "Accepted")
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("encouraged", warnings[0])
+
+    def test_in_progress_without_branch_advises(self):
+        self.assertEqual(len(self._branch_warnings("0001", "In Progress")), 1)
+
+    def test_proposed_and_closed_without_branch_silent(self):
+        self.assertEqual(self._branch_warnings("0001", "Proposed"), [])
+        self.assertEqual(self._branch_warnings("0001", "Closed"), [])
+
+    def test_never_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cip0001.md"
+            path.write_text(_cip_text("0001", "Accepted", "nonsense"), encoding="utf-8")
+            result = ValidationResult()
+            validate_yaml_frontmatter('cip', str(path), result)
+            self.assertFalse(result.has_errors())
+
+
+class TestCipBacklogCoverageBranchAware(unittest.TestCase):
+    """CIP-001B Phase 1: coverage follows the declared work branch."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = self._tmp.name
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _write(self, rel, content):
+        path = Path(self.root) / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    def _git(self, *args):
+        import subprocess
+        subprocess.run(["git", "-C", self.root, *args], check=True, capture_output=True, text=True)
+
+    def _init_repo(self):
+        self._git("init", "-q", "-b", "main")
+        self._git("config", "user.name", "Test Human")
+        self._git("config", "user.email", "test@example.invalid")
+        self._git("config", "commit.gpgsign", "false")
+
+    def _commit_all(self, message):
+        self._git("add", "-A")
+        self._git("commit", "-q", "--no-verify", "-m", message)
+
+    def _coverage(self):
+        result = ValidationResult()
+        check_cip_backlog_coverage(self.root, result)
+        return result
+
+    def test_branch_declared_not_a_repo_gives_info_not_warning(self):
+        self._write("cip/cip0001.md", _cip_text("0001", "Accepted", "cip0001-work"))
+        result = self._coverage()
+        self.assertFalse(result.has_warnings(), result.warnings)
+        self.assertTrue(any("cip0001-work" in m for m in result.info))
+
+    def test_tasks_on_declared_branch_satisfy_coverage_from_main(self):
+        self._init_repo()
+        self._write("cip/cip0001.md", _cip_text("0001", "Accepted", "cip0001-work"))
+        self._commit_all("accept")
+        self._git("checkout", "-q", "-b", "cip0001-work")
+        self._write("backlog/features/2026-12-23_task.md", _backlog_text("2026-12-23_task", ["0001"]))
+        self._commit_all("tasks on branch")
+        self._git("checkout", "-q", "main")
+        result = self._coverage()
+        self.assertFalse(result.has_warnings(), result.warnings)
+
+    def test_declared_branch_without_tasks_warns_naming_branch(self):
+        self._init_repo()
+        self._write("cip/cip0001.md", _cip_text("0001", "Accepted", "cip0001-work"))
+        self._commit_all("accept")
+        self._git("branch", "cip0001-work")
+        result = self._coverage()
+        messages = [m for m, _p in result.warnings]
+        self.assertEqual(len(messages), 1)
+        self.assertIn("cip0001-work", messages[0])
+
+    def test_declared_branch_absent_locally_gives_info(self):
+        self._init_repo()
+        self._write("cip/cip0001.md", _cip_text("0001", "Accepted", "cip0001-work"))
+        self._commit_all("accept")
+        result = self._coverage()
+        self.assertFalse(result.has_warnings(), result.warnings)
+        self.assertTrue(any("cip0001-work" in m for m in result.info))
+
+    def test_on_declared_branch_without_tasks_warns(self):
+        self._init_repo()
+        self._write("cip/cip0001.md", _cip_text("0001", "In Progress", "cip0001-work"))
+        self._commit_all("accept")
+        self._git("checkout", "-q", "-b", "cip0001-work")
+        result = self._coverage()
+        self.assertEqual(len(result.warnings), 1)
+
+    def test_tasks_on_current_checkout_still_count(self):
+        self._init_repo()
+        self._write("cip/cip0001.md", _cip_text("0001", "Accepted", "cip0001-work"))
+        self._write("backlog/features/2026-12-23_task.md", _backlog_text("2026-12-23_task", ["0001"]))
+        self._commit_all("deferred tasks on main")
+        result = self._coverage()
+        self.assertFalse(result.has_warnings(), result.warnings)
+        self.assertEqual([m for m in result.info if "cip0001-work" in m], [])
+
+    def test_branch_unset_keeps_existing_warning(self):
+        self._init_repo()
+        self._write("cip/cip0001.md", _cip_text("0001", "Accepted"))
+        self._commit_all("accept")
+        result = self._coverage()
+        self.assertEqual(len(result.warnings), 1)
 
 
 if __name__ == '__main__':
