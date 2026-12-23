@@ -1900,6 +1900,111 @@ class TestCipBacklogCoverageBranchAware(unittest.TestCase):
         self.assertEqual(len(result.warnings), 1)
 
 
+class TestCipNumberCollision(unittest.TestCase):
+    """CIP-001C Phase 5: warn when a local CIP id collides with a different title on origin/<default>."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = self._tmp.name
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _write(self, rel, content):
+        path = Path(self.root) / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    def _cip_with_title(self, cip_id, title, status="Proposed"):
+        return (
+            "---\n"
+            f'id: "{cip_id}"\n'
+            f'title: "{title}"\n'
+            f'status: "{status}"\n'
+            'author: "Neil Lawrence"\n'
+            'created: "2026-12-23"\n'
+            'last_updated: "2026-12-23"\n'
+            "---\n\n"
+            f"# CIP-{cip_id}: {title}\n"
+        )
+
+    def _git(self, *args):
+        import subprocess
+        subprocess.run(["git", "-C", self.root, *args], check=True, capture_output=True, text=True)
+
+    def _init_repo(self):
+        self._git("init", "-q", "-b", "main")
+        self._git("config", "user.name", "Test Human")
+        self._git("config", "user.email", "test@example.invalid")
+        self._git("config", "commit.gpgsign", "false")
+
+    def _commit_all(self, message):
+        self._git("add", "-A")
+        self._git("commit", "-q", "--no-verify", "-m", message)
+
+    def _run_check(self):
+        from scripts.validate_vibesafe_structure import check_cip_number_collisions  # pyright: ignore[reportMissingImports]
+        result = ValidationResult()
+        check_cip_number_collisions(self.root, result)
+        return result
+
+    def test_same_id_different_title_on_origin_main_warns(self):
+        self._init_repo()
+        self._write("cip/cip001B.md", self._cip_with_title("001B", "Native Claude Code and Codex Setup"))
+        self._commit_all("remote cip")
+        self._git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self._write("cip/cip001B.md", self._cip_with_title("001B", "CIP-Owned Work Branches"))
+        result = self._run_check()
+        self.assertFalse(result.has_errors())
+        messages = [m for m, _p in result.warnings]
+        self.assertEqual(len(messages), 1)
+        self.assertIn("Native Claude Code and Codex Setup", messages[0])
+        self.assertIn("CIP-Owned Work Branches", messages[0])
+        self.assertIn("origin/main", messages[0])
+
+    def test_same_id_same_title_on_origin_main_silent(self):
+        self._init_repo()
+        self._write("cip/cip001B.md", self._cip_with_title("001B", "Native Claude Code and Codex Setup"))
+        self._commit_all("remote cip")
+        self._git("update-ref", "refs/remotes/origin/main", "HEAD")
+        result = self._run_check()
+        self.assertFalse(result.has_warnings(), result.warnings)
+
+    def test_origin_head_custom_default_branch_used(self):
+        self._init_repo()
+        self._write("cip/cip001B.md", self._cip_with_title("001B", "Remote Trunk CIP"))
+        self._commit_all("remote cip")
+        self._git("update-ref", "refs/remotes/origin/trunk", "HEAD")
+        self._git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+        self._write("cip/cip001B.md", self._cip_with_title("001B", "Local Colliding CIP"))
+        result = self._run_check()
+        messages = [m for m, _p in result.warnings]
+        self.assertEqual(len(messages), 1)
+        self.assertIn("origin/trunk", messages[0])
+
+    def test_missing_remote_ref_silent_and_never_fetches(self):
+        from scripts import validate_vibesafe_structure as v  # pyright: ignore[reportMissingImports]
+        self._init_repo()
+        self._write("cip/cip001B.md", self._cip_with_title("001B", "Local Only CIP"))
+        self._commit_all("local cip")
+        calls = []
+        real_git = v._git_output
+        with unittest.mock.patch.object(v, "_git_output", side_effect=lambda r, *a: calls.append(a) or real_git(r, *a)):
+            result = self._run_check()
+        self.assertFalse(result.has_warnings(), result.warnings)
+        self.assertFalse(any("fetch" in a for a in calls))
+
+    def test_hex_id_case_insensitive_collision(self):
+        self._init_repo()
+        self._write("cip/cip001b.md", self._cip_with_title("001b", "Remote Lowercase"))
+        self._commit_all("remote cip")
+        self._git("update-ref", "refs/remotes/origin/main", "HEAD")
+        (Path(self.root) / "cip" / "cip001b.md").unlink()
+        self._write("cip/cip001B.md", self._cip_with_title("001B", "Local Uppercase"))
+        result = self._run_check()
+        self.assertEqual(len(result.warnings), 1)
+
+
 if __name__ == '__main__':
     unittest.main()
 

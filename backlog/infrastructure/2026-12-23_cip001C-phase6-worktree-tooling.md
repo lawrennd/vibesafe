@@ -1,7 +1,7 @@
 ---
 id: "2026-12-23_cip001C-phase6-worktree-tooling"
 title: "CIP-001C Phase 6: worktree-friendly pre-commit hook and .gitignore entry"
-status: "Proposed"
+status: "Ready"
 priority: "Medium"
 created: "2026-12-23"
 last_updated: "2026-12-23"

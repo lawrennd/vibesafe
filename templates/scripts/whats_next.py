@@ -530,10 +530,58 @@ def _git_worktrees_by_branch() -> Dict[str, str]:
     return worktrees
 
 
+def _frontmatter_status(text: str) -> Optional[str]:
+    try:
+        status = (yaml.safe_load(text.split('---', 2)[1]) or {}).get('status')
+    except (yaml.YAMLError, IndexError, AttributeError):
+        return None
+    return str(status) if status else None
+
+
+def _unpushed_cip_locks(default_branch: str) -> List[str]:
+    """Return CIP ids added or accepted on ``refs/heads/<default>`` not yet on ``origin/<default>``."""
+    local_ref = f'refs/heads/{default_branch}'
+    remote_ref = f'refs/remotes/origin/{default_branch}'
+    local_sha, lc = run_command(['git', 'rev-parse', '--verify', '--quiet', local_ref])
+    _, rc = run_command(['git', 'rev-parse', '--verify', '--quiet', remote_ref])
+    if lc != 0 or rc != 0 or not local_sha.strip():
+        return []
+    base, bc = run_command(['git', 'merge-base', remote_ref, local_ref])
+    if bc != 0 or not base.strip() or base.strip() == local_sha.strip():
+        return []
+    diff_out, dc = run_command(['git', 'diff', '--name-status', base.strip(), local_ref, '--', 'cip/'])
+    if dc != 0 or not diff_out.strip():
+        return []
+
+    unlocked: List[str] = []
+    for line in diff_out.splitlines():
+        parts = line.split('\t')
+        if len(parts) < 2:
+            continue
+        code = parts[0]
+        path = parts[-1]
+        base_name = os.path.basename(path)
+        if base_name == 'cip_template.md' or not re.match(r'^cip[0-9A-Fa-f]{4}(_[\w-]+)?\.md$', base_name):
+            continue
+        cid = base_name.replace('.md', '')
+        if code.startswith(('A', 'R')):
+            unlocked.append(cid)
+        elif code.startswith('M'):
+            new_text, nc = run_command(['git', 'show', f'{local_ref}:{path}'])
+            old_text, oc = run_command(['git', 'show', f'{base.strip()}:{path}'])
+            if nc == 0 and normalize_status(_frontmatter_status(new_text) or '') == 'accepted':
+                old_status = normalize_status(_frontmatter_status(old_text) or '') if oc == 0 else ''
+                if old_status != 'accepted':
+                    unlocked.append(cid)
+    return sorted(set(unlocked))
+
+
 def annotate_cip_branches(cips_info: Dict[str, Any]) -> None:
     """Add local git facts about declared CIP work branches (CIP-001C). Never touches the network.
 
-    Sets ``cips_info['branch_context']`` to the current and default branch, and on each
+    Sets ``cips_info['branch_context']`` to the current and default branch,
+    ``cips_info['unpushed_cip_locks']`` to CIP ids added or accepted locally on the
+    default branch but not yet on ``origin/<default>``, and on each
     Accepted / In Progress CIP that declares ``branch``:
 
     - ``branch_exists``: whether the branch exists locally
@@ -542,7 +590,9 @@ def annotate_cip_branches(cips_info: Dict[str, Any]) -> None:
     """
     current, code = run_command(['git', 'branch', '--show-current'])
     current = current.strip() if code == 0 and current.strip() else None
-    cips_info['branch_context'] = {'current': current, 'default': detect_default_branch()}
+    default_branch = detect_default_branch()
+    cips_info['branch_context'] = {'current': current, 'default': default_branch}
+    cips_info['unpushed_cip_locks'] = _unpushed_cip_locks(default_branch)
 
     active = [c for status in ('accepted', 'in_progress')
               for c in cips_info.get('by_status', {}).get(status, []) if c.get('branch')]
@@ -558,12 +608,9 @@ def annotate_cip_branches(cips_info: Dict[str, Any]) -> None:
         if cip['branch_exists'] and branch != current:
             text, show_code = run_command(['git', 'show', f'refs/heads/{branch}:cip/{cip["id"]}.md'])
             if show_code == 0:
-                try:
-                    status = (yaml.safe_load(text.split('---', 2)[1]) or {}).get('status')
-                except (yaml.YAMLError, IndexError, AttributeError):
-                    status = None
+                status = _frontmatter_status(text)
                 if status:
-                    cip['branch_status'] = str(status)
+                    cip['branch_status'] = status
 
 
 def _cip_branch_suffix(cip: Dict[str, Any]) -> str:
@@ -578,17 +625,26 @@ def _cip_branch_suffix(cip: Dict[str, Any]) -> str:
 
 
 def _cip_branch_steps(cips_info: Dict[str, Any]) -> List[str]:
-    """Next steps pointing at declared CIP work branches, when the current checkout is elsewhere."""
+    """Next steps pointing at declared CIP work branches and unpushed CIP locks."""
+    steps = []
     context = cips_info.get('branch_context') or {}
+    default_branch = context.get('default') or 'main'
+    unlocked = cips_info.get('unpushed_cip_locks') or []
+    if unlocked:
+        ids = ', '.join(unlocked)
+        steps.append(
+            f"Unpushed CIP commit(s) on {default_branch} ({ids}): "
+            f"numbers are not locked until pushed to origin/{default_branch}"
+        )
+
     current = context.get('current')
     if not current:
-        return []
+        return steps
     by_status = cips_info.get('by_status', {})
     elsewhere = [c for status in ('accepted', 'in_progress') for c in by_status.get(status, [])
                  if c.get('branch') and c['branch'] != current]
     if not elsewhere:
-        return []
-    steps = []
+        return steps
     if current == context.get('default'):
         branches = ', '.join(c['branch'] for c in elsewhere)
         steps.append(
