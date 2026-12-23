@@ -7,7 +7,7 @@ status: "Analysed"
 created: "2026-12-23"
 last_updated: "2026-12-23"
 incident_date: "2026-12-23"
-spawned_cips: ["001B", "001C", "001D", "001E", "001F"]
+spawned_cips: ["001C", "001D", "001E", "001F", "0020"]
 spawned_backlog: []
 spawned_requirements: ["0010", "0013", "0014", "0015", "0016"]
 tags:
@@ -29,7 +29,7 @@ tags:
 
 ## Summary
 
-Across roughly 2,000 agent sessions in about 100 VibeSafe-managed repositories during 2026, the maintainer repeatedly corrected AI assistants on the same workflow rules: where CIPs and backlogs are committed, when code needs a PR, who may be credited in git history, whether a backlog must exist before a fix, whether tests may be weakened, and whether personal information may appear in committed planning documents. None of these rules is stated in VibeSafe's canonical agent prompts, so every new session starts without them and the maintainer has to restate them. A review of the session history on 2026-12-23 identified about a dozen recurring patterns. Two of them (CIP on main to lock numbering; implementation on a CIP work branch or worktree) are already designed in CIP-001B. The rest are now captured as requirements REQ-0013 to REQ-0016, an extension of REQ-0010, an update to CIP-001B, and four new Proposed CIPs (001C to 001F). Recurrence is prevented once those CIPs land their rules in the canonical prompts and their tripwires in the validator.
+Across roughly 2,000 agent sessions in about 100 VibeSafe-managed repositories during 2026, the maintainer repeatedly corrected AI assistants on the same workflow rules: where CIPs and backlogs are committed, when code needs a PR, who may be credited in git history, whether a backlog must exist before a fix, whether tests may be weakened, and whether personal information may appear in committed planning documents. None of these rules is stated in VibeSafe's canonical agent prompts, so every new session starts without them and the maintainer has to restate them. A review of the session history on 2026-12-23 identified about a dozen recurring patterns. Two of them (CIP on main to lock numbering; implementation on a CIP work branch or worktree) are already designed in CIP-001C. The rest are now captured as requirements REQ-0013 to REQ-0016, an extension of REQ-0010, an update to CIP-001C, and four new Proposed CIPs (001D to 0020). Recurrence is prevented once those CIPs land their rules in the canonical prompts and their tripwires in the validator.
 
 ## Severity
 
@@ -47,7 +47,7 @@ Across roughly 2,000 agent sessions in about 100 VibeSafe-managed repositories d
 ## Timeline
 
 - 2026 (many sessions) — Maintainer corrections recur across projects (GPc, GPy, lynguine, referia, lamd, ods, papersite, course repositories).
-- 2026-10-28 — CIP-001B drafted for CIP-owned work branches, capturing the "CIP on main, work on a branch" pattern.
+- 2026-10-28 — CIP-001C (drafted as 001B, renumbered 2026-12-23 after a number collision) drafted for CIP-owned work branches, capturing the "CIP on main, work on a branch" pattern.
 - 2026-12-23 — Session history reviewed; about 230 short corrective messages extracted and grouped into recurring patterns; this CoE written.
 
 ## Evidence / metrics
@@ -97,7 +97,7 @@ AI assistants in VibeSafe-managed repositories repeatedly took workflow actions 
 ### Mitigation
 
 7. **When did impact return to pre-incident levels (or when will it)?**
-   - When CIPs 001B to 001F are implemented and the regenerated prompts are installed in each project.
+   - When CIPs 001C to 0020 are implemented and the regenerated prompts are installed in each project.
 8. **How does the owner know the system/process is properly restored?**
    - The listed corrections stop recurring in new sessions; validator tripwires run clean.
 9. **How did you determine where and how to mitigate?**
@@ -124,7 +124,7 @@ AI assistants in VibeSafe-managed repositories repeatedly took workflow actions 
 
 - [ ] Missing tenet (WHY) — existing tenets (human-authorship, validation-led-development, documentation-as-code) already cover the principles
 - [x] Missing requirement (WHAT) — agent authorisation for outward actions, backlog-first traceability, test integrity, sensitive content; git/GitHub attribution missing from REQ-0010
-- [x] Missing CIP (HOW) — no design for these rules; CIP-001B incomplete on backlog location and session hygiene
+- [x] Missing CIP (HOW) — no design for these rules; CIP-001C incomplete on backlog location and session hygiene
 - [ ] Missing backlog task (DO) — not yet; tasks follow acceptance of each CIP
 - [ ] Incorrect/forbidden link direction
 - [x] Template/runtime drift — canonical prompts lag the maintainer's actual practice
@@ -134,11 +134,11 @@ AI assistants in VibeSafe-managed repositories repeatedly took workflow actions 
 
 ### CIPs
 
-- [x] Update CIP-001B: backlog location, worktree session hygiene, main vs PR, commit is not a status change — owner: Neil Lawrence — `cip/cip001B.md`
-- [x] Agent conduct in version control — owner: Neil Lawrence — `cip/cip001C.md`
-- [x] Backlog-first changes and routing to the owning repo — owner: Neil Lawrence — `cip/cip001D.md`
-- [x] Test integrity and coverage gates — owner: Neil Lawrence — `cip/cip001E.md`
-- [x] Sensitive-content guard — owner: Neil Lawrence — `cip/cip001F.md`
+- [x] Update CIP-001C: backlog location, worktree session hygiene, main vs PR, commit is not a status change — owner: Neil Lawrence — `cip/cip001C.md`
+- [x] Agent conduct in version control — owner: Neil Lawrence — `cip/cip001D.md`
+- [x] Backlog-first changes and routing to the owning repo — owner: Neil Lawrence — `cip/cip001E.md`
+- [x] Test integrity and coverage gates — owner: Neil Lawrence — `cip/cip001F.md`
+- [x] Sensitive-content guard — owner: Neil Lawrence — `cip/cip0020.md`
 
 ### Requirements
 
@@ -150,8 +150,8 @@ AI assistants in VibeSafe-managed repositories repeatedly took workflow actions 
 
 ### Validation tripwires
 
-- [ ] AI co-author trailer check (CIP-001C) — owner: Neil Lawrence — commit-msg hook / validator
-- [ ] Secret and personal-information scan of planning files (CIP-001F) — owner: Neil Lawrence — `validate_vibesafe_structure.py`
+- [ ] AI co-author trailer check (CIP-001D) — owner: Neil Lawrence — commit-msg hook / validator
+- [ ] Secret and personal-information scan of planning files (CIP-0020) — owner: Neil Lawrence — `validate_vibesafe_structure.py`
 
 ## Checklist
 
