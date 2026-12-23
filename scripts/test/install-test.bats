@@ -842,3 +842,109 @@ EOF
   [ -f "CLAUDE.md" ]
   [ -f "AGENTS.md" ]
 }
+
+# Shared context files: user content must survive installation
+# (backlog/bugs/2026-12-23_installer-overwrites-claude-agents-md.md)
+
+CONTEXT_FILES="CLAUDE.md AGENTS.md .github/copilot-instructions.md"
+SECTION_BEGIN="<!-- BEGIN VIBESAFE MANAGED SECTION"
+SECTION_END="<!-- END VIBESAFE MANAGED SECTION -->"
+
+install_all_platforms() {
+  VIBESAFE_PLATFORM=all VIBESAFE_INSTALL_WHATS_NEXT=false \
+    VIBESAFE_TEMPLATES_DIR="$ORIGINAL_DIR" bash "$INSTALL_SCRIPT"
+}
+
+@test "Context files: existing user content is kept and a VibeSafe section added" {
+  mkdir -p .github
+  for f in $CONTEXT_FILES; do
+    printf '# My notes\nno trailing newline' > "$f"
+  done
+  
+  install_all_platforms
+  
+  for f in $CONTEXT_FILES; do
+    [ "$(sed -n 1p "$f")" = "# My notes" ]
+    [ "$(sed -n 2p "$f")" = "no trailing newline" ]
+    [ "$(grep -c "$SECTION_BEGIN" "$f")" -eq 1 ]
+    [ "$(grep -c "$SECTION_END" "$f")" -eq 1 ]
+    grep -q "Code Improvement Plans" "$f"
+  done
+}
+
+@test "Context files: reinstall is idempotent and refreshes only the marked section" {
+  install_all_platforms
+  for f in $CONTEXT_FILES; do
+    { echo "ABOVE"; sed 's/Code Improvement Plans/STALE TEXT/' "$f"; echo "BELOW"; } > edited
+    cat edited > "$f"
+  done
+  
+  install_all_platforms
+  
+  for f in $CONTEXT_FILES; do
+    [ "$(head -n 1 "$f")" = "ABOVE" ]
+    [ "$(tail -n 1 "$f")" = "BELOW" ]
+    ! grep -q "STALE TEXT" "$f" || return 1
+    grep -q "Code Improvement Plans" "$f"
+    cp "$f" "$(basename "$f").first"
+  done
+  
+  install_all_platforms
+  
+  for f in $CONTEXT_FILES; do
+    cmp "$f" "$(basename "$f").first"
+  done
+}
+
+@test "Context files: pre-marker VibeSafe files are backed up and replaced" {
+  mkdir -p .github
+  printf '# VibeSafe Project Memory for Claude Code\nMY EDIT\n' > CLAUDE.md
+  printf '# VibeSafe Project Documentation for Codex\nMY EDIT\n' > AGENTS.md
+  printf '# VibeSafe Project Guidelines for GitHub Copilot\nMY EDIT\n' > .github/copilot-instructions.md
+  echo "older backup" > CLAUDE.md.pre-vibesafe-markers
+  
+  install_all_platforms
+  
+  for f in $CONTEXT_FILES; do
+    ! grep -q "MY EDIT" "$f" || return 1
+    [ "$(grep -c "$SECTION_BEGIN" "$f")" -eq 1 ]
+  done
+  grep -q "older backup" CLAUDE.md.pre-vibesafe-markers
+  grep -q "MY EDIT" CLAUDE.md.pre-vibesafe-markers.1
+  grep -q "MY EDIT" AGENTS.md.pre-vibesafe-markers
+  grep -q "MY EDIT" .github/copilot-instructions.md.pre-vibesafe-markers
+}
+
+@test "Context files: damaged markers leave the file unchanged with a warning" {
+  install_all_platforms
+  grep -v "$SECTION_END" CLAUDE.md > damaged
+  cat damaged > CLAUDE.md
+  
+  run install_all_platforms
+  
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"incomplete or repeated VibeSafe markers"* ]]
+  cmp CLAUDE.md damaged
+}
+
+@test "Context files: CRLF files are updated in place" {
+  install_all_platforms
+  { echo "MINE"; cat CLAUDE.md; } | awk '{printf "%s\r\n", $0}' > crlf
+  cat crlf > CLAUDE.md
+  
+  install_all_platforms
+  
+  [ "$(grep -c "$SECTION_BEGIN" CLAUDE.md)" -eq 1 ]
+  head -n 1 CLAUDE.md | grep -q "MINE"
+}
+
+@test "Context files: CLAUDE.md symlinked to AGENTS.md stays a link with one section" {
+  echo "# Shared notes" > AGENTS.md
+  ln -s AGENTS.md CLAUDE.md
+  
+  install_all_platforms
+  
+  [ -L CLAUDE.md ]
+  [ "$(head -n 1 AGENTS.md)" = "# Shared notes" ]
+  [ "$(grep -c "$SECTION_BEGIN" AGENTS.md)" -eq 1 ]
+}
