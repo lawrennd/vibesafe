@@ -95,6 +95,8 @@
 <li class="toctree-l2"><a class="reference internal" href="#for-developers">For Developers</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#validation-checks">Validation Checks</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#cip-backlog-coverage-check-no-cip-backlog-check">CIP-Backlog Coverage Check (<code class="docutils literal notranslate"><span class="pre">--no-cip-backlog-check</span></code>)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#cip-branch-field-check-cip-001c">CIP <code class="docutils literal notranslate"><span class="pre">branch</span></code> Field Check (CIP-001C)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#cip-number-collision-check-cip-001c">CIP Number Collision Check (CIP-001C)</a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#testing">Testing</a></li>
@@ -238,7 +240,14 @@ deactivate<span class="w">  </span><span class="c1"># When finished</span>
 </section>
 <section id="cip-status">
 <h3>CIP Status<a class="headerlink" href="#cip-status" title="Link to this heading"></a></h3>
-<p>Lists all CIPs, categorized by their status (proposed, accepted, implemented, closed), and identifies those missing YAML frontmatter.</p>
+<p>Lists all CIPs, categorized by their status (proposed, accepted, in progress, implemented, closed, rejected, deferred), and identifies those missing YAML frontmatter.</p>
+<p>When a CIP declares a <code class="docutils literal notranslate"><span class="pre">branch</span></code> (<span class="xref myst">CIP-001C</span>), the listing shows it beside the CIP. Unless you pass <code class="docutils literal notranslate"><span class="pre">--no-git</span></code>, the script also reads local git state, without fetching, to report:</p>
+<ul class="simple">
+<li><p>whether the work branch exists locally, and the CIP’s status on that branch;</p></li>
+<li><p>the worktree where the branch is checked out, if any;</p></li>
+<li><p>unpushed CIP commits on the default branch, because a CIP number is not locked until it reaches the remote.</p></li>
+</ul>
+<p>The next steps then suggest switching to the work branch or its worktree, or note that accepted CIP files on the default branch are landmarks and that living work is on their branches. The default branch comes from <code class="docutils literal notranslate"><span class="pre">origin/HEAD</span></code>, then local <code class="docutils literal notranslate"><span class="pre">main</span></code> or <code class="docutils literal notranslate"><span class="pre">master</span></code>.</p>
 </section>
 <section id="backlog-status">
 <h3>Backlog Status<a class="headerlink" href="#backlog-status" title="Link to this heading"></a></h3>
@@ -497,7 +506,7 @@ each hook are caught per-call. The rest of the output is always produced.</p>
 <section id="validation-checks">
 <h3>Validation Checks<a class="headerlink" href="#validation-checks" title="Link to this heading"></a></h3>
 <p>The <code class="docutils literal notranslate"><span class="pre">scripts/validate_vibesafe_structure.py</span></code> script runs automatically as a pre-commit hook
-and validates VibeSafe structure conformance. It performs six steps:</p>
+and validates VibeSafe structure conformance. It performs seven steps:</p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Step</p></th>
@@ -530,6 +539,10 @@ and validates VibeSafe structure conformance. It performs six steps:</p>
 <td><p>CIP→backlog coverage</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">--no-cip-backlog-check</span></code></p></td>
 </tr>
+<tr class="row-even"><td><p>7</p></td>
+<td><p>CIP number collision with <code class="docutils literal notranslate"><span class="pre">origin/&lt;default&gt;</span></code></p></td>
+<td><p>—</p></td>
+</tr>
 </tbody>
 </table>
 <section id="cip-backlog-coverage-check-no-cip-backlog-check">
@@ -548,6 +561,25 @@ one backlog task whose <code class="docutils literal notranslate"><span class="p
 YAML frontmatter (replacing <code class="docutils literal notranslate"><span class="pre">0019</span></code> with the relevant CIP id).</p>
 <p><strong>How to skip:</strong> Pass <code class="docutils literal notranslate"><span class="pre">--no-cip-backlog-check</span></code> to the validator, or use the <code class="docutils literal notranslate"><span class="pre">--strict</span></code>
 flag only when you want hard enforcement.</p>
+<p><strong>Work branches (CIP-001C):</strong> If the CIP declares <code class="docutils literal notranslate"><span class="pre">branch</span></code>, the check counts tasks on the
+current checkout or on that branch’s tree. When the branch is not available locally, the
+validator reports an informational note and does not warn. When the branch exists but holds no
+tasks for the CIP, the warning names the branch.</p>
+</section>
+<section id="cip-branch-field-check-cip-001c">
+<h4>CIP <code class="docutils literal notranslate"><span class="pre">branch</span></code> Field Check (CIP-001C)<a class="headerlink" href="#cip-branch-field-check-cip-001c" title="Link to this heading"></a></h4>
+<p>Runs with the frontmatter checks in step 3. It warns, never errors, when <code class="docutils literal notranslate"><span class="pre">branch</span></code> does not
+start with <code class="docutils literal notranslate"><span class="pre">cip{id}-</span></code> (the id is case-insensitive), and when an Accepted or In Progress CIP has
+no <code class="docutils literal notranslate"><span class="pre">branch</span></code>. The field is optional.</p>
+</section>
+<section id="cip-number-collision-check-cip-001c">
+<h4>CIP Number Collision Check (CIP-001C)<a class="headerlink" href="#cip-number-collision-check-cip-001c" title="Link to this heading"></a></h4>
+<p>Step 7 compares local CIPs with the remote-tracking copy of the default branch (<code class="docutils literal notranslate"><span class="pre">origin/HEAD</span></code>,
+then <code class="docutils literal notranslate"><span class="pre">origin/main</span></code>, then <code class="docutils literal notranslate"><span class="pre">origin/master</span></code>). It warns when the same CIP number carries a different
+title on the remote. The CIP published on the remote keeps the number; renumber the unpublished
+one. The check reads only refs you have already fetched, never runs <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">fetch</span></code>, and skips silently
+when no remote ref exists. It takes the number from the filename, because PyYAML reads an
+unquoted <code class="docutils literal notranslate"><span class="pre">id:</span> <span class="pre">0011</span></code> as an octal integer.</p>
 </section>
 </section>
 <section id="testing">

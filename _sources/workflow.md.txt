@@ -76,6 +76,53 @@ The DOCUMENT stage extracts:
 
 ---
 
+## Process: CIP Work Branches and Worktrees
+
+**Implemented in:** [CIP-001C](../../cip/cip001C.md) - CIP-Owned Work Branches for Concurrent Agent Work
+
+### Overview
+
+Concurrent sessions on one repository make the CIP file the most likely source of merge conflicts: status ticks, implementation notes and design changes all land in `cip/cipXXXX.md`. VibeSafe resolves this by splitting the CIP into two copies with different jobs:
+
+- **Landmark.** On the default branch, the accepted CIP is a frozen record of what was envisaged. Other work does not touch it.
+- **Living document.** On the CIP's work branch, the CIP, its backlog tasks and the code change together.
+
+The field is optional and encouraged. Projects that do not set `branch` keep the previous behaviour.
+
+### Lifecycle
+
+1. **Proposed.** Commit the CIP to the default branch. The commit records the CIP and locks its number once pushed; it does not change the status.
+2. **Accepted.** The human author sets `status: Accepted` and `branch: cipXXXX-short-slug` in one commit on the default branch. That commit is the freeze point.
+3. **Fork.** Create the work branch (or a git worktree of it) from the freeze commit.
+4. **Work.** Create backlog tasks, update the CIP and write code on the work branch only.
+5. **Integrate.** When the default branch moves, merge it into the work branch. Do not rebase unless the author asks.
+6. **Return.** A pull request, opened only when the author asks, brings the living CIP, tasks and code onto the default branch and replaces the frozen copy.
+
+After the freeze, edit the default-branch copy only to mark it Rejected or Deferred, to set `blocked_by` or `superseded_by`, to correct the branch name, or to renumber it after a collision.
+
+### Where files go
+
+| Change | Route |
+|---|---|
+| Proposed CIP, acceptance commit, requirements, CoEs, deferred or standalone backlog tasks | Direct commit to the default branch |
+| Implementation, tests, living CIP updates | Pull request from the work branch |
+| Releases | Pull request or release branch |
+
+### Locking a CIP number
+
+A commit locks a CIP number only when it reaches the shared remote. Fetch before choosing a number, and ask the human whether to push after the Proposed and acceptance commits. If two CIPs collide, the one published first keeps the number and the other is renumbered, with a note under its title giving the old number. `./whats-next` reminds you of unpushed CIP commits, and the validator warns when a local CIP shares a number with a different CIP on `origin/<default>` (see [What's Next Script](whats_next_script.md)).
+
+### Session hygiene
+
+At the start of a session, fetch and compare the default branch with its remote, confirm the working tree is clean (never discard uncommitted work to get there), and move to the CIP's work branch or worktree. A fresh worktree has no gitignored install artifacts, so run the installer or link the main checkout's `.venv-vibesafe`; the pre-commit hook looks in the main checkout's directory before falling back to Poetry or the system Python. At the end, commit what is intended, return the main checkout to the default branch, and remove merged worktrees and branches.
+
+**See also:**
+- [CIP-001C](../../cip/cip001C.md) - Full design, alternatives considered and dogfooding notes
+- [Correction of Error: two CIPs numbered 001B](../../coe/2026-12-23_cip-number-collision.md) - Why the number-locking rules exist
+- [REQ-0012](../../requirements/req0012_concurrent-cip-work-branches.md) - Concurrent CIP work without silent collision
+
+---
+
 ## Process: Human-AI Collaboration Patterns
 
 **Implemented in:** [CIP-0008](../../cip/cip0008.md) - Unified Philosophy and New Tenets

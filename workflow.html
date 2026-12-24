@@ -62,14 +62,22 @@
 <li class="toctree-l3"><a class="reference internal" href="#when-to-compress">When to Compress</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="#process-human-ai-collaboration-patterns">Process: Human-AI Collaboration Patterns</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#process-cip-work-branches-and-worktrees">Process: CIP Work Branches and Worktrees</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#id2">Overview</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#lifecycle">Lifecycle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#where-files-go">Where files go</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#locking-a-cip-number">Locking a CIP number</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#session-hygiene">Session hygiene</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#process-human-ai-collaboration-patterns">Process: Human-AI Collaboration Patterns</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#id3">Overview</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#new-tenets-created">New Tenets Created</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#the-breadcrumbs-pattern">The Breadcrumbs Pattern</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#process-ai-assisted-requirements-gathering">Process: AI-Assisted Requirements Gathering</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#id3">Overview</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id4">Overview</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#four-stages">Four Stages</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#conversation-patterns">Conversation Patterns</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#integration-with-vibesafe">Integration with VibeSafe</a></li>
@@ -195,11 +203,72 @@
 </section>
 </section>
 <hr class="docutils" />
+<section id="process-cip-work-branches-and-worktrees">
+<h2>Process: CIP Work Branches and Worktrees<a class="headerlink" href="#process-cip-work-branches-and-worktrees" title="Link to this heading"></a></h2>
+<p><strong>Implemented in:</strong> <span class="xref myst">CIP-001C</span> - CIP-Owned Work Branches for Concurrent Agent Work</p>
+<section id="id2">
+<h3>Overview<a class="headerlink" href="#id2" title="Link to this heading"></a></h3>
+<p>Concurrent sessions on one repository make the CIP file the most likely source of merge conflicts: status ticks, implementation notes and design changes all land in <code class="docutils literal notranslate"><span class="pre">cip/cipXXXX.md</span></code>. VibeSafe resolves this by splitting the CIP into two copies with different jobs:</p>
+<ul class="simple">
+<li><p><strong>Landmark.</strong> On the default branch, the accepted CIP is a frozen record of what was envisaged. Other work does not touch it.</p></li>
+<li><p><strong>Living document.</strong> On the CIP’s work branch, the CIP, its backlog tasks and the code change together.</p></li>
+</ul>
+<p>The field is optional and encouraged. Projects that do not set <code class="docutils literal notranslate"><span class="pre">branch</span></code> keep the previous behaviour.</p>
+</section>
+<section id="lifecycle">
+<h3>Lifecycle<a class="headerlink" href="#lifecycle" title="Link to this heading"></a></h3>
+<ol class="arabic simple">
+<li><p><strong>Proposed.</strong> Commit the CIP to the default branch. The commit records the CIP and locks its number once pushed; it does not change the status.</p></li>
+<li><p><strong>Accepted.</strong> The human author sets <code class="docutils literal notranslate"><span class="pre">status:</span> <span class="pre">Accepted</span></code> and <code class="docutils literal notranslate"><span class="pre">branch:</span> <span class="pre">cipXXXX-short-slug</span></code> in one commit on the default branch. That commit is the freeze point.</p></li>
+<li><p><strong>Fork.</strong> Create the work branch (or a git worktree of it) from the freeze commit.</p></li>
+<li><p><strong>Work.</strong> Create backlog tasks, update the CIP and write code on the work branch only.</p></li>
+<li><p><strong>Integrate.</strong> When the default branch moves, merge it into the work branch. Do not rebase unless the author asks.</p></li>
+<li><p><strong>Return.</strong> A pull request, opened only when the author asks, brings the living CIP, tasks and code onto the default branch and replaces the frozen copy.</p></li>
+</ol>
+<p>After the freeze, edit the default-branch copy only to mark it Rejected or Deferred, to set <code class="docutils literal notranslate"><span class="pre">blocked_by</span></code> or <code class="docutils literal notranslate"><span class="pre">superseded_by</span></code>, to correct the branch name, or to renumber it after a collision.</p>
+</section>
+<section id="where-files-go">
+<h3>Where files go<a class="headerlink" href="#where-files-go" title="Link to this heading"></a></h3>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Change</p></th>
+<th class="head"><p>Route</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Proposed CIP, acceptance commit, requirements, CoEs, deferred or standalone backlog tasks</p></td>
+<td><p>Direct commit to the default branch</p></td>
+</tr>
+<tr class="row-odd"><td><p>Implementation, tests, living CIP updates</p></td>
+<td><p>Pull request from the work branch</p></td>
+</tr>
+<tr class="row-even"><td><p>Releases</p></td>
+<td><p>Pull request or release branch</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="locking-a-cip-number">
+<h3>Locking a CIP number<a class="headerlink" href="#locking-a-cip-number" title="Link to this heading"></a></h3>
+<p>A commit locks a CIP number only when it reaches the shared remote. Fetch before choosing a number, and ask the human whether to push after the Proposed and acceptance commits. If two CIPs collide, the one published first keeps the number and the other is renumbered, with a note under its title giving the old number. <code class="docutils literal notranslate"><span class="pre">./whats-next</span></code> reminds you of unpushed CIP commits, and the validator warns when a local CIP shares a number with a different CIP on <code class="docutils literal notranslate"><span class="pre">origin/&lt;default&gt;</span></code> (see <a class="reference internal" href="whats_next_script.html"><span class="std std-doc">What’s Next Script</span></a>).</p>
+</section>
+<section id="session-hygiene">
+<h3>Session hygiene<a class="headerlink" href="#session-hygiene" title="Link to this heading"></a></h3>
+<p>At the start of a session, fetch and compare the default branch with its remote, confirm the working tree is clean (never discard uncommitted work to get there), and move to the CIP’s work branch or worktree. A fresh worktree has no gitignored install artifacts, so run the installer or link the main checkout’s <code class="docutils literal notranslate"><span class="pre">.venv-vibesafe</span></code>; the pre-commit hook looks in the main checkout’s directory before falling back to Poetry or the system Python. At the end, commit what is intended, return the main checkout to the default branch, and remove merged worktrees and branches.</p>
+<p><strong>See also:</strong></p>
+<ul class="simple">
+<li><p><span class="xref myst">CIP-001C</span> - Full design, alternatives considered and dogfooding notes</p></li>
+<li><p><span class="xref myst">Correction of Error: two CIPs numbered 001B</span> - Why the number-locking rules exist</p></li>
+<li><p><span class="xref myst">REQ-0012</span> - Concurrent CIP work without silent collision</p></li>
+</ul>
+</section>
+</section>
+<hr class="docutils" />
 <section id="process-human-ai-collaboration-patterns">
 <h2>Process: Human-AI Collaboration Patterns<a class="headerlink" href="#process-human-ai-collaboration-patterns" title="Link to this heading"></a></h2>
 <p><strong>Implemented in:</strong> <span class="xref myst">CIP-0008</span> - Unified Philosophy and New Tenets</p>
-<section id="id2">
-<h3>Overview<a class="headerlink" href="#id2" title="Link to this heading"></a></h3>
+<section id="id3">
+<h3>Overview<a class="headerlink" href="#id3" title="Link to this heading"></a></h3>
 <p>VibeSafe’s approach to human-AI collaboration is grounded in research on how humans and AI systems can effectively work together. CIP-0008 formalized this through new tenets and documented patterns.</p>
 </section>
 <section id="new-tenets-created">
@@ -233,8 +302,8 @@
 <section id="process-ai-assisted-requirements-gathering">
 <h2>Process: AI-Assisted Requirements Gathering<a class="headerlink" href="#process-ai-assisted-requirements-gathering" title="Link to this heading"></a></h2>
 <p><strong>Implemented in:</strong> <span class="xref myst">CIP-0009</span> - Requirements Conversation Framework</p>
-<section id="id3">
-<h3>Overview<a class="headerlink" href="#id3" title="Link to this heading"></a></h3>
+<section id="id4">
+<h3>Overview<a class="headerlink" href="#id4" title="Link to this heading"></a></h3>
 <p>VibeSafe provides a structured framework for AI-assisted requirements gathering through conversation patterns and stage-specific prompts. Located in <code class="docutils literal notranslate"><span class="pre">templates/ai-requirements/</span></code>, this framework helps teams articulate and refine requirements through guided conversations with AI assistants.</p>
 </section>
 <section id="four-stages">
