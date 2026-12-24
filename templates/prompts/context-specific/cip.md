@@ -68,8 +68,8 @@ The hexadecimal system allows for up to 65,535 CIPs (FFFF in hex), which should 
 
 To create a new CIP:
 
-1. Copy the `cip_template.md` file
-2. Assign the next available hexadecimal number
+1. Fetch first (`git fetch`), then check both the local default branch and `origin/<default>` (plus any fetched remote-tracking CIP branches) to find the next free hexadecimal number
+2. Copy the `cip_template.md` file
 3. Name the file `cip[number].md` (e.g., `cip0042.md`)
 4. Fill out all required sections following the template structure
 5. Add the CIP to the list in `README.md`
@@ -133,9 +133,12 @@ If supplementary materials needed:
 ```
 - [ ] Proposed → Initial documentation complete
 - [ ] Accepted → Plan reviewed and approved
+- [ ] In Progress → Backlog tasks created, implementation underway
 - [ ] Implemented → Code changes complete
 - [ ] Closed → Implementation reviewed and merged
 ```
+
+The frontmatter `status:` takes the same values (plus `Rejected` and `Deferred`); tick the body checklist cumulatively so the last ticked box matches `status:`.
 
 ### 4. Create Backlog Tasks When Accepted
 
@@ -149,14 +152,51 @@ If supplementary materials needed:
 
 **Why?** Wait for design approval before creating specific implementation tasks. This avoids wasted effort if the CIP changes or is rejected.
 
-### 5. Branch Naming Convention
+Once the CIP has a work branch (section 5), create the tasks for work starting now **on that branch**, after the fork. Tasks for deferred work, or standalone tasks with no CIP work branch, go on the default branch. See the backlog prompt's "Backlog location" table.
 
-*Rule*: Name branches after the CIP they implement.
+### 4a. Committing Is Not a Status Change
+
+*Rule*: Committing a CIP, requirement, or backlog task records it; it does not advance it.
+
+```
+✅ "Commit the CIP" → commit it on the default branch, status stays Proposed
+✅ Human says "accept CIP-000F" → separate commit: status Accepted + branch field
+❌ Committing a Proposed CIP to lock its number and ticking Accepted at the same time
+```
+
+Acceptance is a human decision, recorded in its own commit.
+
+### 4b. Locking a CIP Number (CIP-001C)
+
+*Rule*: A commit on the default branch locks a CIP number only once it reaches the shared remote.
+
+1. **Choose the number against the remote.** Before creating a CIP, run `git fetch` and pick the next hex number free on both the local default branch and `origin/<default>`.
+2. **Ask to push straight away.** After committing a Proposed CIP or an acceptance commit on the default branch, ask the human whether to push the default branch now so the number is locked on the remote (do not push without asking).
+3. **If a collision happens anyway**, the CIP published on the remote first keeps the number. Renumber the unpublished CIP to the next free number, add a one-line note under its title giving the old number, update its `branch`, worktree and backlog references, and integrate by merge (not rebase).
+
+### 5. CIP Work Branches (CIP-001C)
+
+*Rule*: Accepted CIPs are implemented on their own branch, named after the CIP. The default-branch copy of the CIP is a frozen landmark.
 
 ```
 ✅ git checkout -b cip000F-refactor-authentication
 ❌ git checkout -b auth-refactor
 ```
+
+**Lifecycle**:
+
+1. **Proposed** — commit the CIP on the default branch (locks the number, review landmark).
+2. **Accepted** — the human accepts; set `status: Accepted` and `branch: "cipXXXX-short-slug"` in one commit on the default branch. That commit is the freeze point.
+3. **Fork** — create the work branch from that commit. A git worktree of it is the recommended checkout.
+4. **Work on the branch** — backlog tasks, status → In Progress, implementation checklist, design refinements, code.
+5. **Integrate** — when the default branch moves, `git merge <default>` into the work branch. Rebase only if the CIP's author asks; never force-push by default.
+6. **Return** — a PR (opened only when the human asks) brings the living CIP, tasks and code back to the default branch.
+
+**Default-branch freeze**: after acceptance, do not edit that CIP file on the default branch until the work merges, except to mark it Rejected or Deferred, set `blocked_by` / `superseded_by`, correct a wrong `branch` name, or renumber it after a number collision.
+
+**Sessions**: one primary session (human or agent) per CIP branch unless the author coordinates. Different CIPs proceed in parallel on their own branches. The rule is "be on the CIP's branch", not "be in a particular directory".
+
+**Checking**: `branch` is optional but encouraged. The validator warns when it is missing on Accepted / In Progress CIPs or does not match `cip{id}-…`, and looks for the CIP's backlog tasks on the declared branch as well as the current checkout.
 
 ### 6. Commit Messages
 
@@ -200,11 +240,13 @@ If supplementary materials needed:
 ```
 Natural Breakpoints:
 
-1. ✋ After creating a CIP (status: Proposed)
-   → Pause: Let user review the design before accepting
+1. ✋ After creating a CIP (status: Proposed, committed on default)
+   → Pause: Let user review the design before accepting, and ask whether to push the default
+     branch now to lock the CIP number on the remote
 
-2. ✋ After accepting a CIP (status: Proposed → Accepted)
-   → Pause: Ask if user wants to create backlog tasks now
+2. ✋ After accepting a CIP (status: Proposed → Accepted, `branch` set, committed on default)
+   → Pause: Ask whether to push the acceptance commit, and whether to start now; if starting,
+     create the work branch (or worktree) first, then create backlog tasks on it
 
 3. ✋ After creating backlog tasks (status: Accepted → In Progress)
    → Pause: Let user review progress before implementing
@@ -235,7 +277,7 @@ Natural Breakpoints:
 **Do this:**
 ```
 ✅ Create CIP (Proposed) → 🛑 PAUSE (user reviews design)
-✅ Accept CIP (Proposed → Accepted) → 🛑 PAUSE (ask about creating tasks)
+✅ Accept CIP (Proposed → Accepted + branch) → 🛑 PAUSE (ask about forking the branch and creating tasks)
 ✅ Create tasks & start (Accepted → In Progress) → 🛑 PAUSE (user reviews progress)
 ✅ Complete implementation (In Progress → Implemented) → 🛑 PAUSE (user tests/validates)
 ✅ Validate & close (Implemented → Closed) → ✅ CIP complete!

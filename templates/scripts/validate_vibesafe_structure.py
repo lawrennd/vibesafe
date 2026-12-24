@@ -347,6 +347,124 @@ def check_governance_drift(root_dir: str, result):
         )
 
 
+def _git_output(root_dir: str, *args: str) -> Optional[str]:
+    """Run a read-only git command in root_dir; return stdout, or None on any failure."""
+    try:
+        import subprocess
+
+        p = subprocess.run(['git', '-C', root_dir, *args], capture_output=True, text=True, check=False)
+    except Exception:
+        return None
+    return p.stdout if p.returncode == 0 else None
+
+
+def _current_git_branch(root_dir: str) -> Optional[str]:
+    """Name of the checked-out branch, or None outside git or on a detached HEAD."""
+    out = _git_output(root_dir, 'rev-parse', '--abbrev-ref', 'HEAD')
+    name = out.strip() if out else ''
+    return name if name and name != 'HEAD' else None
+
+
+def _local_branch_exists(root_dir: str, branch: str) -> bool:
+    return _git_output(root_dir, 'rev-parse', '--verify', '--quiet', f'refs/heads/{branch}') is not None
+
+
+def _backlog_cip_refs_on_branch(root_dir: str, branch: str) -> set:
+    """CIP ids referenced by backlog tasks in another local branch's tree, read without checkout."""
+    listing = _git_output(root_dir, 'ls-tree', '-r', '--name-only', f'refs/heads/{branch}', '--', 'backlog/')
+    if not listing:
+        return set()
+    pattern = re.compile(COMPONENT_SPECS['backlog']['pattern'])
+    refs: set = set()
+    for path in listing.splitlines():
+        if not pattern.match(os.path.basename(path)):
+            continue
+        text = _git_output(root_dir, 'show', f'refs/heads/{branch}:{path}')
+        if not text:
+            continue
+        try:
+            metadata = frontmatter.loads(text).metadata
+        except Exception:
+            continue
+        for ref in metadata.get('related_cips') or []:
+            refs.add(str(ref).strip())
+    return refs
+
+
+def _remote_default_ref(root_dir: str) -> Optional[Tuple[str, str]]:
+    """Return ``(full_ref, short_name)`` for the already-fetched remote default branch, or None.
+
+    Never touches the network: checks ``refs/remotes/origin/HEAD`` first, then a fetched
+    ``refs/remotes/origin/main`` or ``refs/remotes/origin/master``.
+    """
+    head = _git_output(root_dir, 'symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD')
+    if head and head.strip():
+        short = head.strip()
+        full = f'refs/remotes/{short}'
+        if _git_output(root_dir, 'rev-parse', '--verify', '--quiet', full) is not None:
+            return full, short
+    for candidate in ('main', 'master'):
+        full = f'refs/remotes/origin/{candidate}'
+        if _git_output(root_dir, 'rev-parse', '--verify', '--quiet', full) is not None:
+            return full, f'origin/{candidate}'
+    return None
+
+
+def _cip_id_from_filename(path: str) -> str:
+    # Unquoted YAML ids such as 0011 parse as octal integers, so the filename is the reliable id.
+    return os.path.basename(path)[3:7].upper()
+
+
+def check_cip_number_collisions(root_dir: str, result) -> None:
+    """Warn when a local CIP id also exists on ``origin/<default>`` with a different title (CIP-001C).
+
+    Reads only the already-fetched remote-tracking ref; never runs ``git fetch`` and
+    skips silently when no remote default ref exists locally.
+    """
+    remote_info = _remote_default_ref(root_dir)
+    if not remote_info:
+        return
+    remote_ref, short_ref = remote_info
+    listing = _git_output(root_dir, 'ls-tree', '-r', '--name-only', remote_ref, '--', 'cip/')
+    if not listing:
+        return
+
+    pattern = re.compile(COMPONENT_SPECS['cip']['pattern'])
+    excluded = {'readme.md', 'cip_template.md', 'index.md'}
+    remote_titles: Dict[str, str] = {}
+    for path in listing.splitlines():
+        base = os.path.basename(path)
+        if base.lower() in excluded or not pattern.match(base):
+            continue
+        text = _git_output(root_dir, 'show', f'{remote_ref}:{path}')
+        if not text:
+            continue
+        try:
+            metadata = frontmatter.loads(text).metadata
+        except Exception:
+            continue
+        title = str(metadata.get('title') or '').strip()
+        if title:
+            remote_titles[_cip_id_from_filename(path)] = title
+
+    if not remote_titles:
+        return
+
+    for file_path in find_component_files(root_dir, 'cip'):
+        fm = extract_frontmatter(file_path)
+        if not fm:
+            continue
+        cid = _cip_id_from_filename(file_path)
+        local_title = str(fm.get('title') or '').strip()
+        remote_title = remote_titles.get(cid)
+        if local_title and remote_title and local_title != remote_title:
+            result.add_warning(
+                f"CIP '{cid}' ('{local_title}') collides with '{remote_title}' on {short_ref}. "
+                "The CIP published on the remote keeps the number; renumber the unpublished CIP (CIP-001C).",
+                file_path,
+            )
+
+
 def check_cip_backlog_coverage(root_dir: str, result) -> None:
     """Warn when an Accepted or In-Progress CIP has no backlog tasks.
 
@@ -354,23 +472,30 @@ def check_cip_backlog_coverage(root_dir: str, result) -> None:
     whether at least one backlog task references each CIP via related_cips.
     Implements the CIP→backlog workflow traceability check (CIP-0019).
 
+    When a CIP declares a work ``branch`` (CIP-001C), its tasks may live on that
+    branch instead of the current checkout: tasks found in either place count.
+    If the declared branch is not available locally (or this is not a git
+    checkout), the check reports info rather than a warning.
+
     Args:
         root_dir: Root directory of the repository
         result: ValidationResult to update
     """
     # 1. Collect active CIPs (Accepted or In Progress)
-    active_cips = {}  # id → (title, file_path)
+    active_cips = {}  # id → (title, file_path, branch)
     for file_path in find_component_files(root_dir, "cip"):
         fm = extract_frontmatter(file_path)
-        if fm and fm.get("status") in ("Accepted", "In Progress"):
+        if fm and fm.get("status") in ACTIVE_CIP_STATUSES:
             cip_id = str(fm.get("id", "")).strip()
             if cip_id:
-                active_cips[cip_id] = (fm.get("title", "Untitled"), file_path)
+                branch = fm.get("branch")
+                branch = str(branch).strip() if branch else None
+                active_cips[cip_id] = (fm.get("title", "Untitled"), file_path, branch or None)
 
     if not active_cips:
         return
 
-    # 2. Collect all CIP ids referenced by any backlog task
+    # 2. Collect all CIP ids referenced by any backlog task on the current checkout
     covered_ids: set = set()
     for file_path in find_component_files(root_dir, "backlog"):
         fm = extract_frontmatter(file_path)
@@ -378,15 +503,34 @@ def check_cip_backlog_coverage(root_dir: str, result) -> None:
             for ref in fm.get("related_cips", []):
                 covered_ids.add(str(ref).strip())
 
+    current_branch = _current_git_branch(root_dir)
+
     # 3. Warn for each uncovered active CIP
-    for cip_id, (title, file_path) in sorted(active_cips.items()):
-        if cip_id not in covered_ids:
+    for cip_id, (title, file_path, branch) in sorted(active_cips.items()):
+        if cip_id in covered_ids:
+            continue
+        if branch and branch != current_branch:
+            if not _local_branch_exists(root_dir, branch):
+                result.add_info(
+                    f"CIP '{cip_id}' backlog tasks expected on branch '{branch}' "
+                    "(not available locally; coverage not checked)."
+                )
+                continue
+            if cip_id in _backlog_cip_refs_on_branch(root_dir, branch):
+                continue
             result.add_warning(
                 f"CIP '{cip_id}' ({title}) is Accepted/In Progress but has no backlog "
-                "tasks referencing it. Break it down into backlog tasks before implementing "
-                "(VibeSafe workflow: Accepted → backlog tasks → In Progress).",
+                f"tasks referencing it on this checkout or on its work branch '{branch}'. "
+                "Create its backlog tasks on that branch before implementing (CIP-001C).",
                 file_path,
             )
+            continue
+        result.add_warning(
+            f"CIP '{cip_id}' ({title}) is Accepted/In Progress but has no backlog "
+            "tasks referencing it. Break it down into backlog tasks before implementing "
+            "(VibeSafe workflow: Accepted → backlog tasks → In Progress).",
+            file_path,
+        )
 
 
 # Component specifications (from REQ-0001: Standardized Component Metadata)
@@ -411,6 +555,7 @@ COMPONENT_SPECS = {
         'optional_fields': [
             'related_requirements', 'related_cips', 'blocked_by', 'superseded_by', 'tags',
             'github_issues', 'github_issue', 'github_prs', 'github_discussions',  # CIP-001A
+            'branch',  # CIP-001C
         ],
         'allowed_status': ['Proposed', 'Accepted', 'In Progress', 'Implemented', 'Closed', 'Rejected', 'Deferred'],
         'links_to': ['related_requirements'],  # Bottom-up: CIPs → requirements
@@ -863,8 +1008,39 @@ def validate_yaml_frontmatter(component_type, file_path, result, auto_fix=False,
     # CIP-001A: optional GitHub refs — warn on bad values, never require or hard-fail
     if component_type in ('cip', 'backlog'):
         validate_github_refs(frontmatter, file_path, result)
+
+    if component_type == 'cip':
+        validate_cip_branch(frontmatter, file_path, result)
     
     return frontmatter
+
+
+ACTIVE_CIP_STATUSES = ("Accepted", "In Progress")
+
+
+def validate_cip_branch(frontmatter, file_path, result):
+    """Advise on the optional CIP work-branch field (CIP-001C). Never an error.
+
+    - ``branch`` present: should be named ``cip{id}-<slug>`` (hex id, case-insensitive).
+    - Accepted / In Progress with no ``branch``: declaring one is encouraged.
+    """
+    cip_id = str(frontmatter.get('id', '')).strip()
+    if cip_id.isdigit():
+        cip_id = cip_id.zfill(4)  # unquoted YAML ids like 0011 load as int 11
+    branch = frontmatter.get('branch')
+    if branch is None or (isinstance(branch, str) and not branch.strip()):
+        if frontmatter.get('status') in ACTIVE_CIP_STATUSES:
+            result.add_warning(
+                f"CIP is {frontmatter.get('status')} without a 'branch' field. Declaring the work branch "
+                f"(e.g. branch: \"cip{cip_id}-short-slug\") is encouraged so concurrent work is discoverable (CIP-001C).",
+                file_path,
+            )
+        return
+    if not re.match(rf'^cip{re.escape(cip_id)}-\S', str(branch), re.IGNORECASE):
+        result.add_warning(
+            f"CIP branch '{branch}' does not follow the naming convention 'cip{cip_id}-<slug>' (CIP-001C).",
+            file_path,
+        )
 
 
 def find_component_files(root_dir, component_type):
@@ -1256,6 +1432,9 @@ Examples:
     # Step 6: Check CIP → backlog task coverage (CIP-0019)
     if not args.no_cip_backlog_check:
         check_cip_backlog_coverage(root_dir, result)
+
+    # Step 7: Check CIP number collisions against already-fetched remote default branch (CIP-001C)
+    check_cip_number_collisions(root_dir, result)
     
     # Print results
     print_results(result, strict=args.strict, dry_run=dry_run)

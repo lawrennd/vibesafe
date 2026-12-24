@@ -4,11 +4,11 @@ created: '2026-06-21'
 dependencies: ''
 github_issue: ''
 id: 2026-06-21_whats-next-missing-in-progress-cip-status
-last_updated: '2026-06-21'
+last_updated: '2026-12-23'
 owner: 'Neil Lawrence'
 priority: High
-related_cips: []
-status: Proposed
+related_cips: ['001C']
+status: Completed
 tags:
 - backlog
 - bugs
@@ -97,3 +97,14 @@ in frontmatter disappeared from `whats-next` output. Investigation revealed the
 template body and cursor rule guidance are inconsistent, and the script has dead
 code referencing `in_progress`. The correct fix depends on a design decision
 about whether the five-status or four-status model is intended.
+
+### 2026-12-23
+
+Decision: **Option B** (adopt "In Progress"), settled by accepting CIP-001C, whose Phase 0 requires the In Progress bucket; the structure validator already allowed `In Progress`, `Rejected` and `Deferred` for CIPs. Fixed on branch `cip001C-cip-owned-work-branches`:
+
+- `scan_cips()` initialises a bucket for every validator-allowed CIP status and normalises with `normalize_status()`
+- No-frontmatter fallback reads the last ticked box in `## Status` and handles multi-word statuses
+- CIP display lists In Progress CIPs and counts Deferred/Rejected; next-steps' existing `in_progress` branch now receives data
+- `templates/prompts/context-specific/cip.md` Status Tracking lists In Progress (generated `.cursor/rules/cip.mdc` updates on next install)
+
+All Option B acceptance criteria met. Status Completed.
