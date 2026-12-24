@@ -43,3 +43,6 @@ Created at Proposed on the CIP-001C work branch, alongside the proposed Phase 5 
 
 ### 2026-12-23
 Approved and completed. Added 9 tests first (5 in `TestCipNumberCollision`, 4 in `test_whats_next.py`), verified red (8 failing), then implemented `check_cip_number_collisions` in `validate_vibesafe_structure.py`, `_unpushed_cip_locks` in `whats_next.py`, and section 4b ("Locking a CIP Number") plus updated breakpoints in `templates/prompts/context-specific/cip.md`. All 279 Python tests pass, and `whats-next` on VibeSafe itself flags the unpushed `cip001C`–`cip0020` commits on `main`.
+
+### 2026-12-24
+Coverage follow-up on PR #16: Codecov reported 22 untested changed lines (patch 92%). Added 12 tests covering the git helpers' error and skip paths, and the `main()` wiring. A test for unquoted ids exposed a bug: PyYAML reads `id: 0011` as octal 9, so the collision check missed collisions. Collision ids now come from the filename. Removed an unreachable guard in `_unpushed_cip_locks`. Patch coverage is 100% locally; 291 Python tests pass.

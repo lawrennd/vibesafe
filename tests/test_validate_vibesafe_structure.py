@@ -1892,6 +1892,25 @@ class TestCipBacklogCoverageBranchAware(unittest.TestCase):
         self.assertFalse(result.has_warnings(), result.warnings)
         self.assertEqual([m for m in result.info if "cip0001-work" in m], [])
 
+    def test_branch_tree_skips_non_task_empty_and_malformed_files(self):
+        self._init_repo()
+        self._write("cip/cip0001.md", _cip_text("0001", "Accepted", "cip0001-work"))
+        self._commit_all("accept")
+        self._git("checkout", "-q", "-b", "cip0001-work")
+        self._write("backlog/README.md", _backlog_text("readme", ["0001"]))
+        self._write("backlog/features/2026-12-23_empty.md", "")
+        self._write("backlog/features/2026-12-23_bad.md", "---\nrelated_cips: [unclosed\n---\n")
+        self._commit_all("only unusable files reference the CIP")
+        self._git("checkout", "-q", "main")
+        result = self._coverage()
+        self.assertEqual(len(result.warnings), 1)
+        self.assertIn("cip0001-work", result.warnings[0][0])
+
+    def test_git_output_returns_none_when_git_cannot_run(self):
+        from scripts import validate_vibesafe_structure as v  # pyright: ignore[reportMissingImports]
+        with unittest.mock.patch("subprocess.run", side_effect=FileNotFoundError("git")):
+            self.assertIsNone(v._git_output(self.root, "status"))
+
     def test_branch_unset_keeps_existing_warning(self):
         self._init_repo()
         self._write("cip/cip0001.md", _cip_text("0001", "Accepted"))
@@ -1993,6 +2012,60 @@ class TestCipNumberCollision(unittest.TestCase):
             result = self._run_check()
         self.assertFalse(result.has_warnings(), result.warnings)
         self.assertFalse(any("fetch" in a for a in calls))
+
+    def _remote_with(self, files):
+        """Commit {path: content} as the fake origin/main tree, then remove them from the working tree."""
+        self._init_repo()
+        for rel, content in files.items():
+            self._write(rel, content)
+        self._commit_all("remote state")
+        self._git("update-ref", "refs/remotes/origin/main", "HEAD")
+        for rel in files:
+            (Path(self.root) / rel).unlink()
+
+    def test_unquoted_numeric_ids_use_filename_number(self):
+        remote = self._cip_with_title("0011", "Remote Numeric").replace('id: "0011"', "id: 0011")
+        self._remote_with({"cip/cip0011.md": remote})
+        self._write("cip/cip0011.md", self._cip_with_title("0011", "Local Numeric").replace('id: "0011"', "id: 0011"))
+        result = self._run_check()
+        self.assertEqual(len(result.warnings), 1)
+        self.assertIn("'0011'", result.warnings[0][0])
+
+    def test_remote_without_cip_directory_silent(self):
+        self._remote_with({"README.md": "# project\n"})
+        self._write("cip/cip0001.md", self._cip_with_title("0001", "Local"))
+        self.assertFalse(self._run_check().has_warnings())
+
+    def test_remote_system_empty_malformed_and_untitled_files_ignored(self):
+        self._remote_with({
+            "cip/README.md": self._cip_with_title("0001", "Readme Pretending"),
+            "cip/cip_template.md": self._cip_with_title("0001", "Template Pretending"),
+            "cip/notes.md": self._cip_with_title("0001", "Not A CIP Name"),
+            "cip/cip0002.md": "",
+            "cip/cip0003.md": "---\ntitle: [unclosed\n---\n",
+            "cip/cip0004.md": '---\nid: "0004"\nstatus: "Proposed"\n---\n',
+        })
+        self._write("cip/cip0001.md", self._cip_with_title("0001", "Local"))
+        self._write("cip/cip0004.md", self._cip_with_title("0004", "Local Four"))
+        self.assertFalse(self._run_check().has_warnings())
+
+    def test_local_cip_without_frontmatter_skipped(self):
+        self._remote_with({"cip/cip0001.md": self._cip_with_title("0001", "Remote")})
+        self._write("cip/cip0001.md", "# CIP-0001: No frontmatter\n")
+        self.assertFalse(self._run_check().has_warnings())
+
+    def test_collision_check_runs_from_main(self):
+        from scripts import validate_vibesafe_structure as v  # pyright: ignore[reportMissingImports]
+        self._remote_with({"cip/cip0001.md": self._cip_with_title("0001", "Remote")})
+        self._write("cip/cip0001.md", self._cip_with_title("0001", "Local"))
+        with unittest.mock.patch("sys.argv", ["validate_vibesafe_structure.py", "--root", self.root,
+                                              "--no-governance-drift", "--no-cip-backlog-check"]), \
+             unittest.mock.patch.object(v, "check_system_file_drift"), \
+             unittest.mock.patch.object(v, "print_results") as mock_print:
+            with self.assertRaises(SystemExit):
+                v.main()
+        warnings = [m for m, _p in mock_print.call_args[0][0].warnings]
+        self.assertTrue(any("collides" in m for m in warnings), warnings)
 
     def test_hex_id_case_insensitive_collision(self):
         self._init_repo()
