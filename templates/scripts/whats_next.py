@@ -556,10 +556,7 @@ def _unpushed_cip_locks(default_branch: str) -> List[str]:
     unlocked: List[str] = []
     for line in diff_out.splitlines():
         parts = line.split('\t')
-        if len(parts) < 2:
-            continue
-        code = parts[0]
-        path = parts[-1]
+        code, path = parts[0], parts[-1]
         base_name = os.path.basename(path)
         if base_name == 'cip_template.md' or not re.match(r'^cip[0-9A-Fa-f]{4}(_[\w-]+)?\.md$', base_name):
             continue

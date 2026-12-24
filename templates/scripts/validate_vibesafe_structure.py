@@ -410,11 +410,9 @@ def _remote_default_ref(root_dir: str) -> Optional[Tuple[str, str]]:
     return None
 
 
-def _normalize_cip_id(raw) -> str:
-    cid = str(raw or '').strip()
-    if cid.isdigit():
-        cid = cid.zfill(4)
-    return cid.upper()
+def _cip_id_from_filename(path: str) -> str:
+    # Unquoted YAML ids such as 0011 parse as octal integers, so the filename is the reliable id.
+    return os.path.basename(path)[3:7].upper()
 
 
 def check_cip_number_collisions(root_dir: str, result) -> None:
@@ -445,10 +443,9 @@ def check_cip_number_collisions(root_dir: str, result) -> None:
             metadata = frontmatter.loads(text).metadata
         except Exception:
             continue
-        cid = _normalize_cip_id(metadata.get('id'))
         title = str(metadata.get('title') or '').strip()
-        if cid and title:
-            remote_titles[cid] = title
+        if title:
+            remote_titles[_cip_id_from_filename(path)] = title
 
     if not remote_titles:
         return
@@ -457,10 +454,10 @@ def check_cip_number_collisions(root_dir: str, result) -> None:
         fm = extract_frontmatter(file_path)
         if not fm:
             continue
-        cid = _normalize_cip_id(fm.get('id'))
+        cid = _cip_id_from_filename(file_path)
         local_title = str(fm.get('title') or '').strip()
         remote_title = remote_titles.get(cid)
-        if cid and local_title and remote_title and local_title != remote_title:
+        if local_title and remote_title and local_title != remote_title:
             result.add_warning(
                 f"CIP '{cid}' ('{local_title}') collides with '{remote_title}' on {short_ref}. "
                 "The CIP published on the remote keeps the number; renumber the unpublished CIP (CIP-001C).",
