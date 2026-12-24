@@ -2,8 +2,8 @@
 author: "Neil Lawrence"
 created: "2026-10-28"
 id: "001C"
-last_updated: "2026-12-23"
-status: "Implemented"
+last_updated: "2026-12-24"
+status: "Closed"
 branch: "cip001C-cip-owned-work-branches"
 compressed: false
 related_requirements:
@@ -41,7 +41,7 @@ title: "CIP-Owned Work Branches for Concurrent Agent Work"
 - [x] Accepted - Approved, ready to start work (2026-12-23)
 - [x] In Progress - Actively being implemented (2026-12-23, on branch cip001C-cip-owned-work-branches)
 - [x] Implemented - Work complete, awaiting verification (2026-12-23)
-- [ ] Closed - Verified and complete
+- [x] Closed - Verified and complete (2026-12-24, PR #16 merged)
 - [ ] Rejected - Will not be implemented
 - [ ] Deferred - Postponed
 
@@ -359,7 +359,7 @@ Specifically, this CIP implements:
 - [x] Phase 1: Validator `branch` field + CIP-0019 coverage adjustment
 - [x] Phase 2: Templates and agent prompts
 - [x] Phase 3: `whats-next` branch display and next-steps
-- [ ] Phase 4: Dogfood on VibeSafe itself after acceptance (awaiting PR merge and worktree tidy)
+- [x] Phase 4: Dogfood on VibeSafe itself after acceptance (PR #16 merged, worktree and branch removed 2026-12-24)
 - [x] Phase 5: Number collision tripwire and push prompt
 - [x] Phase 6: Worktree-friendly hook fallback and `.gitignore` entry
 

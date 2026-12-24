@@ -1,10 +1,10 @@
 ---
 id: "2026-12-23_cip001C-phase4-dogfood"
 title: "CIP-001C Phase 4: dogfood the branch lifecycle on VibeSafe"
-status: "In Progress"
+status: "Completed"
 priority: "Medium"
 created: "2026-12-23"
-last_updated: "2026-12-23"
+last_updated: "2026-12-24"
 category: "infrastructure"
 related_cips: ["001C"]
 owner: "Neil Lawrence"
@@ -30,8 +30,8 @@ Run CIP-001C under its own lifecycle and record what works and what grates, so t
 - [x] Backlog tasks created on the work branch only
 - [x] All living CIP updates made on the work branch; main copy untouched until merge (except renumbering after the number collision, now a documented freeze exception)
 - [x] Main merged into the branch when it moves (no rebase)
-- [ ] Merge back via PR, only when the author asks
-- [ ] Session-end tidy: worktree removed and branch deleted after merge
+- [x] Merge back via PR, only when the author asks (PR #16, merged 2026-12-24)
+- [x] Session-end tidy: worktree removed and local branch deleted after merge
 - [x] Friction points recorded below and fed back into CIP-001C before closing
 
 ## Related
@@ -59,3 +59,6 @@ Friction (Phase 3): after a dogfood install, the worktree holds gitignored runti
 Incident (session start for Phase 4): `git fetch` showed `origin/main` had a different CIP-001B ("Native Claude Code and Codex Setup", PR #14), merged while this CIP and CIP-001C to 001F existed only on the unpushed local main. The author chose: the published CIP keeps 001B; ours renumbered 001B..001F → 001C..0020; integrate by merge. Done as: renumber commit on local main (`2d697bb`), merge `origin/main` into main (`66eea6e`, after rewriting `origin/main` to `3b344e7` at the maintainer's request to remove `Claude <noreply@anthropic.com>` authorship on `aedf4fe`/`b4280e0`), rename branch to `cip001C-cip-owned-work-branches` and move the worktree to `../vibesafe-cip001C`, merge main into the branch (`8e65d05`), renumber branch artifacts (`7166740`). Recorded in `coe/2026-12-23_cip-number-collision.md`; follow-ups proposed as Phases 5 and 6. Merging also left the gitignored runtime `tenets/combine_tenets.py` stale in both checkouts, blocking the hook until refreshed from templates.
 
 Phases 5 (`643ba80`) and 6 implemented on `cip001C-cip-owned-work-branches` after the author approved the amendments: validator collision tripwire, `whats-next` unpushed CIP number-lock reminder, prompt number-locking procedure, pre-commit hook common-dir `.venv-vibesafe` fallback, and `.gitignore` entry without trailing slash. Remaining Phase 4 steps are opening/merging the PR (when requested) and post-merge worktree tidy.
+
+### 2026-12-24
+PR #16 merged (`a462368`) after a coverage follow-up (Codecov patch coverage from 92% to 100%). Worktree `../vibesafe-cip001C` removed and the local branch deleted; the remote branch is left for the author to delete. CIP-001C and the number-collision CoE closed.

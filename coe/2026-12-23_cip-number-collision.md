@@ -3,9 +3,9 @@ id: "2026-12-23_cip-number-collision"
 title: "Two different CIPs numbered 001B"
 class: 1
 owner: "Neil Lawrence"
-status: "Analysed"
+status: "Closed"
 created: "2026-12-23"
-last_updated: "2026-12-23"
+last_updated: "2026-12-24"
 incident_date: "2026-12-23"
 spawned_cips: ["001C"]
 spawned_backlog: ["2026-12-23_cip001C-phase5-number-collision", "2026-12-23_cip001C-phase6-worktree-tooling"]
@@ -136,7 +136,7 @@ Related observation, not caused by this incident: the two commits on the remote 
 
 ### Validation tripwires
 
-- [ ] Warn when a CIP id exists in `origin/<default>` with a different title — owner: Neil Lawrence — `validate_vibesafe_structure.py` (CIP-001C Phase 5)
+- [x] Warn when a CIP id exists in `origin/<default>` with a different title — owner: Neil Lawrence — `validate_vibesafe_structure.py` (CIP-001C Phase 5)
 
 ## Checklist
 
@@ -150,4 +150,4 @@ Related observation, not caused by this incident: the two commits on the remote 
 - [x] Missing/incorrect traceability artifacts identified
 - [x] Follow-up outputs listed with owners (and created)
 - [x] CoE status updated to Analysed once outputs are created
-- [ ] CoE status updated to Closed once outputs are implemented
+- [x] CoE status updated to Closed once outputs are implemented
