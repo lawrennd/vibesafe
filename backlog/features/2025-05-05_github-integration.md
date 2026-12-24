@@ -2,11 +2,11 @@
 category: features
 created: '2025-05-05'
 id: 2025-05-05_github-integration
-last_updated: '2025-05-11'
+last_updated: '2026-12-24'
 owner: Neil Lawrence
 priority: High
-related_cips: []
-status: Ready
+related_cips: ["001A"]
+status: Abandoned
 tags:
 - documentation
 - feature
@@ -19,7 +19,7 @@ title: Implement GitHub Issue Integration
 
 - **ID**: 2025-05-05_github-integration
 - **Title**: Implement GitHub Issue Integration
-- **Status**: Ready
+- **Status**: Abandoned
 - **Priority**: High
 - **Created**: 2025-05-05
 - **Last Updated**: 2025-05-05
@@ -57,3 +57,7 @@ Potential technologies:
 ### 2025-05-05
 
 Initial task created with Ready status after discussing requirements.
+
+### 2026-12-24
+
+Abandoned: superseded by CIP-001A and REQ-0011. CIP-001A links backlog items to Issues through `github_issues` frontmatter, documents the integration, and works with any repository `gh` can authenticate to. Updating Issues from backlog changes is out of scope under REQ-0011 (no write-back to GitHub). The issue-import script was not pursued.

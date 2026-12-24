@@ -66,3 +66,13 @@ VibeSafe documents that correspond to GitHub work should be able to declare thos
 Requirement created at Ready status from design discussion of optional GitHub Issues/PRs/Discussions integration.
 
 CIP-001A accepted; backlog tasks created for Phases 0–4. Status → In Progress.
+
+### 2026-12-24
+Validated after CIP-001A closed (PRs #11, #18). Each criterion was checked on VibeSafe's own repository:
+- With `gh` authenticated, `whats-next` shows linked PR titles and states on CIPs, and an open-PR glance.
+- With `gh` removed from `PATH`, it exits 0 and shows no GitHub prompts.
+- A fresh repository with no remote gets no GitHub prompts.
+- All `gh` calls are read-only (`view`, `list`, and a GraphQL query), so nothing changes artifact status.
+- Links are optional `github_issues`, `github_prs` and `github_discussions` frontmatter fields.
+
+The cost of enrichment is speed; see REQ-0005.

@@ -9,7 +9,7 @@ stakeholders:
 - vibesafe-users
 - developers
 - ai-assistants
-status: Validated
+status: Implemented
 tags:
 - user-experience
 - clarity
@@ -37,7 +37,7 @@ This clarity protects user autonomy and reduces cognitive load.
 - [x] VibeSafe's internal resources use distinct names that don't collide with user conventions
 - [x] Framework concepts use different terminology than user concepts when deployed
 - [x] Documentation clearly explains what's VibeSafe framework vs user content
-- [x] Installation preserves user content while updating system files
+- [ ] Installation preserves user content while updating system files
 - [x] Users can easily identify which files are theirs vs VibeSafe's
 - [x] VibeSafe's dogfooding (its own CIPs, requirements) stays separate from user projects
 - [x] Namespace collisions are prevented through naming conventions
@@ -75,3 +75,9 @@ This clarity protects user autonomy and reduces cognitive load.
 **Related:**
 - WHY: user-autonomy tenet (respect users' freedom)
 - HOW: CIP-0011 implements through namespace separation, naming conventions
+
+**Validation (2026-12-24)**: Not validated; reverted to Implemented.
+- *Installation preserves user content* is not met: the installer still overwrites user-written `CLAUDE.md`, `AGENTS.md` and Copilot instructions (`backlog/bugs/2026-12-23_installer-overwrites-claude-agents-md.md`, In Progress).
+- *Namespace collisions* are only partly prevented: generated rules whose source no longer exists (for example a `project_tenet_*.mdc` with no tenet, or the retired `requirements_rule.*`) survive reinstall and load into agent context as "Unknown" tenets (`backlog/bugs/2026-12-24_orphaned-generated-rules.md`).
+
+Re-validate when both bugs are Completed.
