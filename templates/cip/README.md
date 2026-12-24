@@ -2,7 +2,9 @@
 
 ## Overview
 
-Code Improvement Proposals (CIPs) are documents that describe proposed changes to the referia codebase. They serve as a way to document design decisions, track progress on implementation, and provide context for code changes.
+Code Improvement Proposals (CIPs) are documents that describe proposed changes to the codebase. They serve as a way to document design decisions, track progress on implementation, and provide context for code changes.
+
+A CIP describes HOW to meet one or more requirements, which describe WHAT should be true. List those requirements in the CIP's `related_requirements` field; if a draft CIP only states desired outcomes, it is probably a requirement instead. See the WHAT vs HOW vs DO guide in `requirements/README.md`.
 
 ## Process
 
@@ -20,18 +22,20 @@ Code Improvement Proposals (CIPs) are documents that describe proposed changes t
    - Mark tasks as complete in the Implementation Status section as you make progress
 
 4. **Completion**:
-   - Once all tasks are complete, mark the CIP as completed
+   - Once all tasks are complete, mark the CIP as Implemented, then Closed after verification
    - Add a summary of the changes made
 
 ## CIP Status
 
 Each CIP can have one of the following statuses:
 
-- **Draft**: Initial proposal, subject to change
+- **Proposed**: Initial proposal, subject to change
 - **Accepted**: Proposal has been accepted and is ready for implementation
 - **In Progress**: Implementation is underway
-- **Completed**: Implementation is complete
+- **Implemented**: Code changes are complete and awaiting verification
+- **Closed**: Implementation has been verified; set `compressed: true` once its outcomes are in the formal documentation
 - **Rejected**: Proposal has been rejected
+- **Deferred**: Postponed; record what it waits on in `blocked_by`
 
 ## Current CIPs
 

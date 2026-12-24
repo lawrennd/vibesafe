@@ -1,10 +1,10 @@
 ---
 id: "2026-01-03_document-status-workflow-whats-next"
 title: "Document Status Workflow and What's Next Script Logic"
-status: "Proposed"
+status: "Completed"
 priority: "High"
 created: "2026-01-03"
-last_updated: "2026-01-03"
+last_updated: "2026-12-24"
 category: "documentation"
 related_cips: ["0011"]
 owner: "Neil Lawrence"
@@ -24,14 +24,11 @@ This documentation should serve as the authoritative reference for:
 
 ## Acceptance Criteria
 
-- [ ] Document created explaining all status workflows
-- [ ] Cover all component types: CIPs, Requirements, Backlog, Tenets
-- [ ] Explain status transitions (workflow diagrams)
-- [ ] Document how `whats-next` uses each status
-- [ ] Provide examples of when to use each status
-- [ ] Cross-reference with validation script allowed values
-- [ ] Include decision trees for status selection
-- [ ] Document the relationship between component statuses (e.g., Requirement → CIP → Backlog)
+- [x] Status workflows documented for CIPs, requirements, backlog, tenets and CoEs ("Component Statuses" in `docs/source/workflow.md`)
+- [x] Transitions shown, with a mermaid diagram of how the components link and which statuses each has
+- [x] For each component, what `whats-next` suggests at each status, matching the code
+- [x] Statuses match the validator's allowed values
+- [x] How component statuses move together (requirement, CIP, backlog), and that humans move them
 
 ## Implementation Notes
 
@@ -164,3 +161,5 @@ Backlog: "Phase 2: Documentation" (In Progress)
 ### 2026-01-03
 Task created to document the status workflow system and how `whats-next` interprets it.
 
+### 2026-12-24
+Completed with CIP-0011 Phase 5. The section lives in `docs/source/workflow.md` rather than a new `docs/status_workflows.md`, so the workflow documentation stays in one file. The draft content above listed a "Refined" requirement status; the validator does not allow it, so it is not documented. Decision trees for each transition were reduced to the short rules in "Keeping statuses in step", since the CIP prompt's natural breakpoints already cover when to pause.

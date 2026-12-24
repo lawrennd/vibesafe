@@ -556,6 +556,7 @@ COMPONENT_SPECS = {
             'related_requirements', 'related_cips', 'blocked_by', 'superseded_by', 'tags',
             'github_issues', 'github_issue', 'github_prs', 'github_discussions',  # CIP-001A
             'branch',  # CIP-001C
+            'compressed',  # CIP-0013
         ],
         'allowed_status': ['Proposed', 'Accepted', 'In Progress', 'Implemented', 'Closed', 'Rejected', 'Deferred'],
         'links_to': ['related_requirements'],  # Bottom-up: CIPs → requirements
@@ -1011,11 +1012,29 @@ def validate_yaml_frontmatter(component_type, file_path, result, auto_fix=False,
 
     if component_type == 'cip':
         validate_cip_branch(frontmatter, file_path, result)
+        validate_cip_compressed(frontmatter, file_path, result)
     
     return frontmatter
 
 
 ACTIVE_CIP_STATUSES = ("Accepted", "In Progress")
+
+
+def validate_cip_compressed(frontmatter, file_path, result):
+    """Warn when ``compressed`` (CIP-0013) is not a boolean, or a Closed CIP does not record it."""
+    cip_id = frontmatter.get('id', Path(file_path).stem)
+    if 'compressed' in frontmatter:
+        if not isinstance(frontmatter['compressed'], bool):
+            result.add_warning(
+                f"CIP {cip_id} has compressed: {frontmatter['compressed']!r}; it should be true or false",
+                file_path,
+            )
+    elif str(frontmatter.get('status', '')).strip() == 'Closed':
+        result.add_warning(
+            f"Closed CIP {cip_id} has no compressed field; add compressed: false, then set it to true once "
+            f"its outcomes are in the formal documentation (see docs/source/compression-guide.md)",
+            file_path,
+        )
 
 
 def validate_cip_branch(frontmatter, file_path, result):

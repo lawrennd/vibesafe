@@ -80,15 +80,21 @@ VibeSafe contains templates and configurations for key project management system
 
 1. An [emerging philosophy](philosophy.md) of human-AI collaboration for code and systems design.
 
-2. *Code/Capability Improvement Plans (CIPs)*: A structured approach to proposing, documenting, and implementing meaningful improvements to codebases or other capabilities.
+2. *Tenet System* (WHY): A framework for defining, reviewing, and sharing project guiding principles.
 
-3. *Backlog System*: A systematic way to track tasks, issues, and improvements that need to be implemented.
+3. *Requirements* (WHAT): Short statements of what should be true, kept separate from how it will be built. Each requirement links to the tenets that inform it. See the [WHAT vs HOW vs DO guide](requirements/README.md#what-vs-how-vs-do).
 
-4. *Tenet System*: A framework for defining, managing, and sharing project guiding principles.
+4. *Code/Capability Improvement Plans (CIPs)* (HOW): A structured approach to proposing, documenting, and implementing meaningful improvements to codebases or other capabilities. Each CIP lists the requirements it implements.
 
-5. *What's Next Script*: A project status summarizer that helps both humans and LLMs quickly understand the current state of the project and identify pending tasks.
+5. *Backlog System* (DO): A systematic way to track tasks, issues, and improvements that need to be implemented. Each task links to its CIP.
 
-6. *Documentation Compression*: A systematic workflow (WHY→WHAT→HOW→DO→DOCUMENT) that consolidates closed CIPs and completed implementations into permanent, accessible formal documentation. See [Compression Guide](docs/source/compression-guide.md), [CIP-0013](cip/cip0013.md), and [REQ-000E](requirements/req000E_documentation-synchronization.md).
+6. *Corrections of Error (CoEs)*: Blameless retrospectives on process failures that spawn corrective tenets, requirements, CIPs or tasks ([CIP-0016](cip/cip0016.md)).
+
+7. *What's Next Script*: A project status summarizer that helps both humans and LLMs quickly understand the current state of the project, including tenet health and requirement coverage, and identify pending tasks.
+
+The [component statuses](docs/source/workflow.md#process-component-statuses) section shows how these components link together and how their statuses move.
+
+8. *Documentation Compression*: A systematic workflow (WHY→WHAT→HOW→DO→DOCUMENT) that consolidates closed CIPs and completed implementations into permanent, accessible formal documentation. See [Compression Guide](docs/source/compression-guide.md), [CIP-0013](cip/cip0013.md), and [REQ-000E](requirements/req000E_documentation-synchronization.md).
 
 ## Simple Installation
 

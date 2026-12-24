@@ -257,6 +257,15 @@ class TestSummaryOutput(ProjectTestCase):
         self.assertIn("Tenets:", out)
         self.assertIn("Requirements:", out)
 
+    def test_run_on_this_repository_is_under_two_seconds(self):
+        start = time.monotonic()
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--no-github", "--no-update", "--no-color"],
+            cwd=SCRIPT.parents[2], capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertLess(time.monotonic() - start, 2.0)
+
     def test_full_view_shows_tenet_health_and_requirement_coverage(self):
         out, _ = self.run_script()
         self.assertIn("Active: 2", out)
