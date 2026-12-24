@@ -3,7 +3,7 @@ author: "Neil Lawrence"
 created: "2026-10-28"
 id: "001C"
 last_updated: "2026-12-23"
-status: "Accepted"
+status: "Implemented"
 branch: "cip001C-cip-owned-work-branches"
 compressed: false
 related_requirements:
@@ -39,8 +39,8 @@ title: "CIP-Owned Work Branches for Concurrent Agent Work"
 
 - [x] Proposed - Initial idea documented (2026-10-28)
 - [x] Accepted - Approved, ready to start work (2026-12-23)
-- [ ] In Progress - Actively being implemented
-- [ ] Implemented - Work complete, awaiting verification
+- [x] In Progress - Actively being implemented (2026-12-23, on branch cip001C-cip-owned-work-branches)
+- [x] Implemented - Work complete, awaiting verification (2026-12-23)
 - [ ] Closed - Verified and complete
 - [ ] Rejected - Will not be implemented
 - [ ] Deferred - Postponed
@@ -135,6 +135,16 @@ branch: "cip001C-cip-owned-work-branches"
 
 Committing a CIP (or requirement, or backlog task) to the default branch records it; it does not advance it. A Proposed CIP committed to lock its number stays Proposed. Acceptance is a separate human decision, recorded in its own commit that also sets `branch`. Agents asked to "commit the CIP" must not tick Accepted.
 
+### Locking a CIP number
+
+> Added during dogfooding: CIP-001B and CIPs 001C to 001F were committed to the local default branch only, while a different CIP-001B was merged on the remote. See `coe/2026-12-23_cip-number-collision.md`.
+
+A commit on the default branch locks a CIP number only once it reaches the shared remote. Until then, any other session or clone can take the same number.
+
+1. **Choose the number against the remote.** Before creating a CIP, fetch, then take the next number free on both the local default branch and `origin/<default>` (and any remote-tracking CIP branches already fetched).
+2. **Ask to push straight away.** After committing a Proposed CIP (or an acceptance commit), the agent asks the human whether to push the default branch now. Pushing remains an outward action that needs the human's say-so (REQ-0013); the agent only asks.
+3. **If a collision happens anyway**, the CIP that reached the remote first keeps the number; the other is renumbered to the next free number, with a one-line note under its title giving the old number, and its `branch`, worktree and backlog references updated. Integrate by merge, as for any other default-branch change.
+
 ### Backlog location
 
 | Situation | Where backlog tasks live |
@@ -159,6 +169,7 @@ Suggested location: a sibling directory named after the branch (for example `../
 2. Confirm the working tree is clean, or that uncommitted changes are understood and preserved — never discard or overwrite them to "get clean". Stashes are restored from the stash, not rewritten from memory.
 3. If the CIP declares `branch`, switch to it or its worktree, and merge the default branch in if it has moved.
 4. When the work spans repositories (for example a library and the project that uses it), confirm each local repository is on its expected branch and up to date.
+5. A fresh worktree does not contain gitignored install artifacts (`.venv-vibesafe`, runtime copies under `scripts/` and `tenets/`). Set them up — run the installer in the worktree, or link the main checkout's venv — rather than bypassing hooks. After merging the default branch, refresh runtime copies whose templates changed.
 
 **Session end** (when the maintainer pauses or the CIP merges):
 
@@ -183,6 +194,7 @@ After the acceptance commit, do not edit that CIP file on the default branch unt
 - Mark **Rejected** or **Deferred** without merging the work
 - Set `blocked_by` or `superseded_by`
 - Correct a wrong `branch` name
+- Renumber the CIP after a number collision (see "Locking a CIP number")
 
 Those edits are landmark maintenance, not living implementation notes.
 
@@ -299,6 +311,17 @@ Do **not** hand-edit generated `.cursor/rules/*.mdc`, `CLAUDE.md`, `AGENTS.md`, 
 5. **Phase 4 — Dogfood**
    - After this CIP is Accepted, follow its own lifecycle: freeze on default, work on `cip001C-cip-owned-work-branches`, backlog on that branch only
 
+6. **Phase 5 — Number collision tripwire and push prompt**
+   - Validator: warn when a CIP id also exists in the already-fetched `origin/<default>` tree with a different title (no fetch; skipped when the ref is absent)
+   - `whats-next`: when the local default branch has commits not on `origin/<default>` that add or accept CIPs, say that their numbers are not locked until pushed
+   - Prompts: choose numbers against the remote; ask to push after Proposed and acceptance commits; collision procedure
+   - Tests in a temporary repository with a fake `origin/main` ref
+
+7. **Phase 6 — Worktree-friendly tooling**
+   - Pre-commit hook: before falling back to Poetry, use the main checkout's `.venv-vibesafe` (found via `git rev-parse --git-common-dir`)
+   - Installer-generated `.gitignore`: ignore `.venv-vibesafe` without the trailing slash, so a symlinked venv in a worktree is ignored
+   - Bats tests for both
+
 ## Backward Compatibility
 
 - Fully additive and optional.
@@ -313,6 +336,8 @@ Do **not** hand-edit generated `.cursor/rules/*.mdc`, `CLAUDE.md`, `AGENTS.md`, 
 - `whats-next` tests: In Progress CIPs appear; `branch` is rendered; next-step to switch when on the default branch.
 - No live network. Git interactions mocked or run in a temporary repo fixture.
 - Manual dogfood on VibeSafe itself in Phase 4.
+- Phase 5: collision warning with a fake `origin/main` ref holding a same-id, different-title CIP; no warning when titles match or the ref is absent; no network calls.
+- Phase 6: hook uses the common-dir venv in a worktree with no local venv; generated `.gitignore` ignores a symlinked `.venv-vibesafe`.
 
 ## Related Requirements
 
@@ -330,13 +355,15 @@ Specifically, this CIP implements:
 ## Implementation Status
 
 - [x] Design documented (this CIP, Proposed)
-- [ ] Phase 0: `whats-next` In Progress / Rejected / Deferred buckets
-- [ ] Phase 1: Validator `branch` field + CIP-0019 coverage adjustment
-- [ ] Phase 2: Templates and agent prompts
-- [ ] Phase 3: `whats-next` branch display and next-steps
-- [ ] Phase 4: Dogfood on VibeSafe itself after acceptance
+- [x] Phase 0: `whats-next` In Progress / Rejected / Deferred buckets
+- [x] Phase 1: Validator `branch` field + CIP-0019 coverage adjustment
+- [x] Phase 2: Templates and agent prompts
+- [x] Phase 3: `whats-next` branch display and next-steps
+- [ ] Phase 4: Dogfood on VibeSafe itself after acceptance (awaiting PR merge and worktree tidy)
+- [x] Phase 5: Number collision tripwire and push prompt
+- [x] Phase 6: Worktree-friendly hook fallback and `.gitignore` entry
 
-Backlog tasks for these phases will be created on the work branch after this CIP is Accepted (not while Proposed).
+Backlog tasks for these phases live on the work branch: `backlog/*/2026-12-23_cip001C-phase{0..6}-*.md`.
 
 ## References
 

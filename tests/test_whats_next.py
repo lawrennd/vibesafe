@@ -6,6 +6,7 @@ properly analyzes the repository status, CIPs, and backlog items.
 """
 
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -151,6 +152,70 @@ Text
         accepted = info["by_status"]["accepted"]
         self.assertEqual(len(accepted), 1)
         self.assertTrue(accepted[0].get("no_frontmatter"))
+
+    def _scan_cips_in(self, files):
+        """Write {filename: content} under a temporary cip/ and run scan_cips there."""
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "cip"), exist_ok=True)
+            for name, content in files.items():
+                with open(os.path.join(tmp, "cip", name), "w", encoding="utf-8") as f:
+                    f.write(content)
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                return scan_cips()
+            finally:
+                os.chdir(cwd)
+
+    def test_scan_cips_has_all_status_buckets(self):
+        """CIP-001C Phase 0: every CIP status allowed by the validator has a bucket."""
+        info = self._scan_cips_in({})
+        self.assertEqual(
+            set(info["by_status"]),
+            {"proposed", "accepted", "in_progress", "implemented", "closed", "rejected", "deferred"},
+        )
+
+    def test_scan_cips_frontmatter_buckets_each_status(self):
+        """CIP-001C Phase 0: In Progress, Rejected and Deferred CIPs are no longer dropped."""
+        def cip(cid, status):
+            return (
+                f'---\nid: "{cid}"\ntitle: "T{cid}"\nstatus: "{status}"\n'
+                f'created: "2026-01-01"\nlast_updated: "2026-01-01"\nauthor: "A"\n---\n\n# CIP-{cid}: T{cid}\n'
+            )
+        info = self._scan_cips_in({
+            "cip0001.md": cip("0001", "Proposed"),
+            "cip0002.md": cip("0002", "Accepted"),
+            "cip0003.md": cip("0003", "In Progress"),
+            "cip0004.md": cip("0004", "Implemented"),
+            "cip0005.md": cip("0005", "Closed"),
+            "cip0006.md": cip("0006", "Rejected"),
+            "cip0007.md": cip("0007", "Deferred"),
+            "cip0008.md": cip("0008", "in-progress"),
+        })
+        ids = {k: [c["id"] for c in v] for k, v in info["by_status"].items()}
+        self.assertEqual(ids["proposed"], ["cip0001"])
+        self.assertEqual(ids["accepted"], ["cip0002"])
+        self.assertEqual(ids["in_progress"], ["cip0003", "cip0008"])
+        self.assertEqual(ids["implemented"], ["cip0004"])
+        self.assertEqual(ids["closed"], ["cip0005"])
+        self.assertEqual(ids["rejected"], ["cip0006"])
+        self.assertEqual(ids["deferred"], ["cip0007"])
+        self.assertEqual(info["by_status"]["in_progress"][0]["title"], "T0003")
+
+    def test_scan_cips_regex_fallback_multiword_and_latest_checked(self):
+        """CIP-001C Phase 0: without frontmatter, the last ticked status wins and multi-word statuses parse."""
+        info = self._scan_cips_in({
+            "cip0001.md": (
+                "# CIP-0001: Template Style\n\n## Status\n\n"
+                "- [x] Proposed - Initial idea documented\n"
+                "- [x] Accepted - Approved, ready to start work\n"
+                "- [x] In Progress - Actively being implemented\n"
+                "- [ ] Implemented - Work complete\n\n## Summary\n- [x] Closed - not a status line\n"
+            ),
+        })
+        self.assertEqual([c["id"] for c in info["by_status"]["in_progress"]], ["cip0001"])
+        self.assertEqual(info["by_status"]["closed"], [])
+        self.assertEqual(info["by_status"]["proposed"], [])
 
     def test_scan_backlog_without_frontmatter_uses_regex(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -595,6 +660,56 @@ def test_main_runs_update_scripts_when_enabled():
         main()
 
         mock_update.assert_called_once()
+
+
+def test_main_displays_in_progress_rejected_deferred_cips():
+    """CIP-001C Phase 0: In Progress CIPs are listed; Rejected/Deferred are counted."""
+    cips_info = {
+        'total': 4, 'with_frontmatter': 4, 'without_frontmatter': [],
+        'by_status': {
+            'proposed': [], 'accepted': [], 'implemented': [], 'closed': [],
+            'in_progress': [{'id': 'cip001C', 'title': 'Work Branches'}],
+            'rejected': [{'id': 'cip0003', 'title': 'Gist'}],
+            'deferred': [{'id': 'cip000D', 'title': 'Refactor'}, {'id': 'cip000E', 'title': 'Other'}],
+        },
+    }
+    with mock.patch('argparse.ArgumentParser.parse_args') as mock_args, \
+         mock.patch('scripts.whats_next.scan_cips', return_value=cips_info), \
+         mock.patch('scripts.whats_next.scan_coes', return_value={}), \
+         mock.patch('scripts.whats_next.run_update_scripts', return_value=[]), \
+         mock.patch('scripts.whats_next.check_tenet_status', return_value={"status": "exists", "needs_review": False}), \
+         mock.patch('scripts.whats_next.run_validation', return_value={"has_issues": False}), \
+         mock.patch('scripts.whats_next.detect_gaps', return_value={"has_codebase": True, "has_tenets": True, "has_requirements": True, "has_cips": True, "has_backlog": True}), \
+         mock.patch('scripts.whats_next.generate_ai_prompts', return_value=[]), \
+         mock.patch('scripts.whats_next.generate_next_steps', return_value=[]), \
+         mock.patch('scripts.whats_next.scan_requirements', return_value={"has_framework": True}), \
+         mock.patch('builtins.print') as mock_print:
+
+        mock_args.return_value = mock.Mock(
+            no_git=True, no_color=True, cip_only=True, backlog_only=False,
+            requirements_only=False, quiet=False, compression_check=False,
+            show_doc_spec=False, no_update=True, skip_validation=True,
+        )
+
+        from scripts.whats_next import main  # pyright: ignore[reportMissingImports]
+        main()
+
+    printed = "\n".join(str(c.args[0]) for c in mock_print.call_args_list if c.args)
+    assert re.search(r"In Progress:\S* 1\b", printed)
+    assert "cip001C: Work Branches" in printed
+    assert re.search(r"Rejected: 1\b", printed)
+    assert re.search(r"Deferred: 2\b", printed)
+
+
+def test_generate_next_steps_uses_in_progress_cips_from_scan():
+    """CIP-001C Phase 0: next-steps recommend continuing an In Progress CIP."""
+    cips_info = {'by_status': {
+        'proposed': [], 'accepted': [], 'implemented': [], 'closed': [], 'rejected': [], 'deferred': [],
+        'in_progress': [{'id': 'cip001C', 'title': 'Work Branches'}],
+    }}
+    with mock.patch('scripts.whats_next.scan_coes', return_value={}):
+        steps = generate_next_steps({}, cips_info, {'by_status': {}}, {'has_framework': True, 'has_template': True})
+    assert any("Continue implementing CIP cip001C" in s for s in steps)
 
 
 def test_cmd_args_compression_check_no_candidates():
@@ -2592,6 +2707,348 @@ spawned_requirements: []
         finally:
             os.chdir(orig)
             shutil.rmtree(td)
+
+
+# --- CIP-001C Phase 3: branch display and next steps ---------------------------
+
+def _cip_md(cid, status, branch=None):
+    branch_line = f'branch: "{branch}"\n' if branch else ""
+    return (
+        f'---\nid: "{cid}"\ntitle: "T{cid}"\nstatus: "{status}"\n{branch_line}'
+        f'created: "2026-12-23"\nlast_updated: "2026-12-23"\nauthor: "A"\n---\n\n# CIP-{cid}: T{cid}\n'
+    )
+
+
+def _git(root, *args):
+    import subprocess
+    subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True)
+
+
+def _git_repo(root):
+    _git(root, "init", "-q", "-b", "main")
+    _git(root, "config", "user.name", "Test Human")
+    _git(root, "config", "user.email", "test@example.invalid")
+    _git(root, "config", "commit.gpgsign", "false")
+
+
+def _commit(root, message):
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "--no-verify", "-m", message)
+
+
+def _write_cip(root, cid, status, branch=None):
+    (root / "cip").mkdir(exist_ok=True)
+    (root / "cip" / f"cip{cid}.md").write_text(_cip_md(cid, status, branch), encoding="utf-8")
+
+
+def _empty_buckets(**overrides):
+    buckets = {s: [] for s in ('proposed', 'accepted', 'in_progress', 'implemented', 'closed', 'rejected', 'deferred')}
+    buckets.update(overrides)
+    return buckets
+
+
+def test_scan_cips_records_declared_branch(tmp_path, monkeypatch):
+    _write_cip(tmp_path, "0001", "Accepted", "cip0001-work")
+    _write_cip(tmp_path, "0002", "In Progress")
+    monkeypatch.chdir(tmp_path)
+    info = scan_cips()
+    assert info["by_status"]["accepted"][0]["branch"] == "cip0001-work"
+    assert "branch" not in info["by_status"]["in_progress"][0]
+
+
+def test_detect_default_branch_prefers_origin_head(tmp_path, monkeypatch):
+    from scripts.whats_next import detect_default_branch  # pyright: ignore[reportMissingImports]
+    _git_repo(tmp_path)
+    _write_cip(tmp_path, "0001", "Proposed")
+    _commit(tmp_path, "init")
+    _git(tmp_path, "update-ref", "refs/remotes/origin/trunk", "HEAD")
+    _git(tmp_path, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+    monkeypatch.chdir(tmp_path)
+    assert detect_default_branch() == "trunk"
+
+
+def test_detect_default_branch_falls_back_to_local_main_or_master(tmp_path, monkeypatch):
+    from scripts.whats_next import detect_default_branch  # pyright: ignore[reportMissingImports]
+    _git_repo(tmp_path)
+    _write_cip(tmp_path, "0001", "Proposed")
+    _commit(tmp_path, "init")
+    monkeypatch.chdir(tmp_path)
+    assert detect_default_branch() == "main"
+    _git(tmp_path, "branch", "-m", "main", "master")
+    assert detect_default_branch() == "master"
+
+
+def test_detect_default_branch_outside_git_is_main(tmp_path, monkeypatch):
+    from scripts.whats_next import detect_default_branch  # pyright: ignore[reportMissingImports]
+    monkeypatch.chdir(tmp_path)
+    assert detect_default_branch() == "main"
+
+
+def test_annotate_cip_branches_peeks_local_branch_and_worktree(tmp_path, monkeypatch):
+    from scripts import whats_next as wn
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git_repo(repo)
+    _write_cip(repo, "0001", "Accepted", "cip0001-work")
+    _write_cip(repo, "0002", "Accepted", "cip0002-absent")
+    _commit(repo, "accept")
+    _git(repo, "branch", "cip0001-work")
+    worktree = tmp_path / "repo-cip0001"
+    _git(repo, "worktree", "add", "-q", str(worktree), "cip0001-work")
+    _write_cip(worktree, "0001", "In Progress", "cip0001-work")
+    _commit(worktree, "start work")
+
+    monkeypatch.chdir(repo)
+    info = scan_cips()
+    calls = []
+    real_run = wn.run_command
+    with mock.patch.object(wn, "run_command", side_effect=lambda cmd: calls.append(cmd) or real_run(cmd)):
+        wn.annotate_cip_branches(info)
+
+    assert not any("fetch" in c or "pull" in c for c in calls)
+    assert info["branch_context"] == {"current": "main", "default": "main"}
+    by_id = {c["id"]: c for c in info["by_status"]["accepted"]}
+    work = by_id["cip0001"]
+    assert work["branch_exists"] is True
+    assert work["branch_status"] == "In Progress"
+    assert os.path.realpath(work["worktree"]) == os.path.realpath(str(worktree))
+    absent = by_id["cip0002"]
+    assert absent["branch_exists"] is False
+    assert "branch_status" not in absent and "worktree" not in absent
+
+
+def test_annotate_cip_branches_outside_git_is_harmless(tmp_path, monkeypatch):
+    from scripts import whats_next as wn
+    _write_cip(tmp_path, "0001", "Accepted", "cip0001-work")
+    monkeypatch.chdir(tmp_path)
+    info = scan_cips()
+    wn.annotate_cip_branches(info)
+    assert info["branch_context"]["current"] is None
+    assert info["by_status"]["accepted"][0]["branch_exists"] is False
+
+
+def _steps_for(cips_info):
+    with mock.patch('scripts.whats_next.scan_coes', return_value={}):
+        return generate_next_steps({}, cips_info, {'by_status': {}}, {'has_framework': True, 'has_template': True})
+
+
+def test_next_steps_on_default_branch_point_to_work_branches():
+    cips_info = {
+        'branch_context': {'current': 'main', 'default': 'main'},
+        'by_status': _empty_buckets(
+            accepted=[{'id': 'cip0001', 'title': 'One', 'branch': 'cip0001-work', 'branch_exists': True,
+                       'branch_status': 'In Progress', 'worktree': '/tmp/repo-cip0001'}],
+            in_progress=[{'id': 'cip0002', 'title': 'Two', 'branch': 'cip0002-work', 'branch_exists': True}],
+        ),
+    }
+    steps = _steps_for(cips_info)
+    text = "\n".join(steps)
+    assert "landmark" in text and "cip0001-work" in text and "cip0002-work" in text
+    assert any("/tmp/repo-cip0001" in s and "cip0001" in s for s in steps)
+    assert any("git switch cip0002-work" in s for s in steps)
+    assert not any("Break down accepted CIP cip0001" in s for s in steps)
+
+
+def test_next_steps_accepted_with_branch_breaks_down_on_that_branch():
+    cips_info = {
+        'branch_context': {'current': 'main', 'default': 'main'},
+        'by_status': _empty_buckets(
+            accepted=[{'id': 'cip0001', 'title': 'One', 'branch': 'cip0001-work', 'branch_exists': False}],
+        ),
+    }
+    steps = _steps_for(cips_info)
+    assert any("Break down accepted CIP cip0001" in s and "cip0001-work" in s for s in steps)
+    assert any("cip0001-work" in s and "not found locally" in s for s in steps)
+
+
+def test_next_steps_on_the_cip_branch_do_not_suggest_switching():
+    cips_info = {
+        'branch_context': {'current': 'cip0002-work', 'default': 'main'},
+        'by_status': _empty_buckets(
+            in_progress=[{'id': 'cip0002', 'title': 'Two', 'branch': 'cip0002-work', 'branch_exists': True}],
+        ),
+    }
+    steps = _steps_for(cips_info)
+    assert not any("git switch cip0002-work" in s for s in steps)
+    assert not any("landmark" in s for s in steps)
+    assert any("Continue implementing CIP cip0002" in s for s in steps)
+
+
+def test_next_steps_without_branch_context_unchanged():
+    cips_info = {'by_status': _empty_buckets(
+        accepted=[{'id': 'cip0001', 'title': 'One', 'branch': 'cip0001-work'}],
+    )}
+    steps = _steps_for(cips_info)
+    assert not any("git switch" in s or "landmark" in s for s in steps)
+    assert any("Break down accepted CIP cip0001" in s for s in steps)
+
+
+def test_main_displays_cip_branch():
+    cips_info = {
+        'total': 2, 'with_frontmatter': 2, 'without_frontmatter': [],
+        'by_status': _empty_buckets(
+            accepted=[{'id': 'cip0001', 'title': 'One', 'branch': 'cip0001-work', 'branch_exists': True,
+                       'branch_status': 'In Progress', 'worktree': '/tmp/repo-cip0001'}],
+            in_progress=[{'id': 'cip0002', 'title': 'Two', 'branch': 'cip0002-work'}],
+        ),
+    }
+    with mock.patch('argparse.ArgumentParser.parse_args') as mock_args, \
+         mock.patch('scripts.whats_next.scan_cips', return_value=cips_info), \
+         mock.patch('scripts.whats_next.scan_coes', return_value={}), \
+         mock.patch('scripts.whats_next.run_update_scripts', return_value=[]), \
+         mock.patch('scripts.whats_next.generate_next_steps', return_value=[]), \
+         mock.patch('scripts.whats_next.scan_requirements', return_value={"has_framework": True}), \
+         mock.patch('builtins.print') as mock_print:
+        mock_args.return_value = mock.Mock(
+            no_git=True, no_color=True, cip_only=True, backlog_only=False,
+            requirements_only=False, quiet=False, compression_check=False,
+            show_doc_spec=False, no_update=True, skip_validation=True,
+        )
+        from scripts.whats_next import main  # pyright: ignore[reportMissingImports]
+        main()
+
+    printed = "\n".join(str(c.args[0]) for c in mock_print.call_args_list if c.args)
+    assert re.search(r"cip0001: One .*branch: cip0001-work", printed)
+    assert "In Progress on branch" in printed
+    assert "worktree: /tmp/repo-cip0001" in printed
+    assert re.search(r"cip0002: Two .*branch: cip0002-work", printed)
+
+
+# --- CIP-001C Phase 5: unpushed CIP number-lock reminder ----------------------
+
+def test_unpushed_new_cip_on_default_branch_notes_unlocked_number(tmp_path, monkeypatch):
+    from scripts import whats_next as wn
+    _git_repo(tmp_path)
+    _write_cip(tmp_path, "0001", "Closed")
+    _commit(tmp_path, "initial")
+    _git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    _write_cip(tmp_path, "001C", "Proposed")
+    _commit(tmp_path, "propose 001C locally")
+
+    monkeypatch.chdir(tmp_path)
+    info = scan_cips()
+    calls = []
+    real_run = wn.run_command
+    with mock.patch.object(wn, "run_command", side_effect=lambda cmd: calls.append(cmd) or real_run(cmd)):
+        wn.annotate_cip_branches(info)
+
+    assert not any("fetch" in c or "pull" in c for c in calls)
+    steps = _steps_for(info)
+    assert any("cip001C" in s and "not locked until pushed" in s for s in steps), steps
+
+
+def test_unpushed_accepted_cip_on_default_branch_notes_unlocked(tmp_path, monkeypatch):
+    from scripts import whats_next as wn
+    _git_repo(tmp_path)
+    _write_cip(tmp_path, "001C", "Proposed")
+    _commit(tmp_path, "proposed on remote")
+    _git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    _write_cip(tmp_path, "001C", "Accepted", "cip001C-work")
+    _commit(tmp_path, "accept locally")
+
+    monkeypatch.chdir(tmp_path)
+    info = scan_cips()
+    wn.annotate_cip_branches(info)
+    steps = _steps_for(info)
+    assert any("cip001C" in s and "not locked until pushed" in s for s in steps), steps
+
+
+def test_pushed_cips_do_not_emit_unlocked_note(tmp_path, monkeypatch):
+    from scripts import whats_next as wn
+    _git_repo(tmp_path)
+    _write_cip(tmp_path, "001C", "Proposed")
+    _commit(tmp_path, "proposed")
+    _git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+    monkeypatch.chdir(tmp_path)
+    info = scan_cips()
+    wn.annotate_cip_branches(info)
+    steps = _steps_for(info)
+    assert not any("not locked until pushed" in s for s in steps), steps
+
+
+def test_unpushed_commits_without_cip_changes_are_not_flagged(tmp_path, monkeypatch):
+    from scripts import whats_next as wn
+    _git_repo(tmp_path)
+    _write_cip(tmp_path, "0001", "Closed")
+    _commit(tmp_path, "initial")
+    _git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    (tmp_path / "README.md").write_text("local change\n", encoding="utf-8")
+    _commit(tmp_path, "non-CIP change")
+    monkeypatch.chdir(tmp_path)
+    assert wn._unpushed_cip_locks("main") == []
+
+
+def test_unpushed_changes_to_cip_system_files_are_not_flagged(tmp_path, monkeypatch):
+    from scripts import whats_next as wn
+    _git_repo(tmp_path)
+    _write_cip(tmp_path, "0001", "Closed")
+    _commit(tmp_path, "initial")
+    _git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    (tmp_path / "cip" / "README.md").write_text("# CIPs\n", encoding="utf-8")
+    (tmp_path / "cip" / "cip_template.md").write_text(_cip_md("XXXX", "Proposed"), encoding="utf-8")
+    _commit(tmp_path, "system files")
+    monkeypatch.chdir(tmp_path)
+    assert wn._unpushed_cip_locks("main") == []
+
+
+def test_frontmatter_status_handles_missing_and_malformed_frontmatter():
+    from scripts import whats_next as wn
+    assert wn._frontmatter_status("# No frontmatter at all\n") is None
+    assert wn._frontmatter_status("---\nstatus: [unclosed\n---\n") is None
+    assert wn._frontmatter_status('---\nstatus: "Accepted"\n---\n') == "Accepted"
+
+
+def test_scan_cips_regex_fallback_closed_and_no_status_section(tmp_path, monkeypatch):
+    (tmp_path / "cip").mkdir()
+    (tmp_path / "cip" / "cip0001.md").write_text(
+        "# CIP-0001: Done\n\n## Status\n\n- [x] Proposed\n- [x] Accepted\n- [x] Closed\n", encoding="utf-8")
+    (tmp_path / "cip" / "cip0002.md").write_text("# CIP-0002: No status section\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    info = scan_cips()
+    closed = info["by_status"]["closed"]
+    assert [c["id"] for c in closed] == ["cip0001"]
+    assert closed[0]["compressed"] is False
+    assert not any(c["id"] == "cip0002" for bucket in info["by_status"].values() for c in bucket)
+
+
+def test_main_annotates_cip_branches_unless_no_git():
+    cips_info = {'total': 0, 'with_frontmatter': 0, 'without_frontmatter': [], 'by_status': _empty_buckets()}
+    for no_git, expected_calls in ((False, 1), (True, 0)):
+        with mock.patch('argparse.ArgumentParser.parse_args') as mock_args, \
+             mock.patch('scripts.whats_next.get_git_status', return_value={}), \
+             mock.patch('scripts.whats_next.scan_cips', return_value=cips_info), \
+             mock.patch('scripts.whats_next.annotate_cip_branches') as mock_annotate, \
+             mock.patch('scripts.whats_next.scan_coes', return_value={}), \
+             mock.patch('scripts.whats_next.run_update_scripts', return_value=[]), \
+             mock.patch('scripts.whats_next.generate_next_steps', return_value=[]), \
+             mock.patch('scripts.whats_next.scan_requirements', return_value={"has_framework": True}), \
+             mock.patch('builtins.print'):
+            mock_args.return_value = mock.Mock(
+                no_git=no_git, no_color=True, cip_only=True, backlog_only=False,
+                requirements_only=False, quiet=False, compression_check=False,
+                show_doc_spec=False, no_update=True, skip_validation=True,
+            )
+            from scripts.whats_next import main  # pyright: ignore[reportMissingImports]
+            main()
+        assert mock_annotate.call_count == expected_calls
+
+
+def test_unlocked_note_visible_from_work_branch_too(tmp_path, monkeypatch):
+    from scripts import whats_next as wn
+    _git_repo(tmp_path)
+    _write_cip(tmp_path, "0001", "Closed")
+    _commit(tmp_path, "initial")
+    _git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    _write_cip(tmp_path, "001C", "Accepted", "cip001C-work")
+    _commit(tmp_path, "accept locally on main")
+    _git(tmp_path, "checkout", "-q", "-b", "cip001C-work")
+
+    monkeypatch.chdir(tmp_path)
+    info = scan_cips()
+    wn.annotate_cip_branches(info)
+    steps = _steps_for(info)
+    assert any("cip001C" in s and "not locked until pushed" in s for s in steps), steps
 
 
 if __name__ == "__main__":
