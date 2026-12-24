@@ -829,13 +829,12 @@ def github_steps(cips_info: Dict[str, Any], backlog_info: Dict[str, Any]) -> Lis
     cips = (cips_info or {}).get('by_status') or {}
     for status in ('accepted', 'in_progress'):
         for cip in cips.get(status, []):
-            for pr in _linked(cip, 'pr', 'open'):
+            open_prs = _linked(cip, 'pr', 'open')
+            for pr in open_prs:
                 steps.append(f"CIP {cip['id']} has open PR #{pr['number']} (\"{pr['title']}\"): review it; "
                              f"mark the CIP Implemented once the work is complete")
-    for status in ('proposed', 'accepted', 'in_progress'):
-        for cip in cips.get(status, []):
             merged = _linked(cip, 'pr', 'merged')
-            if merged and not _linked(cip, 'pr', 'open'):
+            if merged and not open_prs:
                 numbers = ', '.join(f"#{pr['number']}" for pr in merged)
                 steps.append(f"PR {numbers} for CIP {cip['id']} is merged but the CIP is still "
                              f"{status.replace('_', ' ').title()}: update its status if the implementation is done")

@@ -258,6 +258,28 @@ class TestScansRecordRefs(unittest.TestCase):
         coes = wn.scan_coes()
         self.assertEqual(coes["by_status"]["open"][0]["github"], {"github_discussions": [7]})
 
+    def test_main_shows_linked_state_beside_cips_tasks_and_coes(self):
+        self._write("cip/cip0001.md", 'id: "0001"\ntitle: "A"\nstatus: "In Progress"\ngithub_prs: [101]')
+        self._write("backlog/features/2026-01-01_t.md",
+                    'id: "2026-01-01_t"\ntitle: "T"\nstatus: "In Progress"\npriority: "Low"\n'
+                    'created: "2026-01-01"\nlast_updated: "2026-01-01"\ngithub_issues: [42]')
+        self._write("coe/2026-01-01_x.md", 'id: "2026-01-01_x"\ntitle: "X"\nstatus: "Open"\ngithub_discussions: [7]')
+        run = fake_gh({
+            ("gh", "pr", "view", "101"): {"number": 101, "title": "Impl", "state": "OPEN"},
+            ("gh", "issue", "view", "42"): {"number": 42, "title": "Track", "state": "OPEN"},
+            ("gh", "api", "graphql"): {"number": 7, "title": "Incident", "closed": False},
+        })
+        with patch.object(sys, "argv", ["whats_next.py", "--no-update", "--skip-validation", "--no-git"]), \
+                patch.object(wn, "github_eligible", return_value=REPO), \
+                patch.object(wn, "run_command", side_effect=run), \
+                patch("builtins.print") as printed:
+            wn.main()
+        text = "\n".join(str(c.args[0]) if c.args else "" for c in printed.call_args_list)
+        self.assertIn('— PR #101 open "Impl"', text)
+        self.assertIn('— issue #42 open "Track"', text)
+        self.assertIn('— discussion #7 open "Incident"', text)
+        self.assertIn("CIP cip0001 has open PR #101", text)
+
 
 def gh_state(kind, number, state, title="T"):
     return {"kind": kind, "number": number, "title": title, "state": state}
@@ -282,9 +304,11 @@ class TestGithubSteps(unittest.TestCase):
         self.assertEqual(len(steps), 1)
         self.assertIn("open PR #2", steps[0])
 
-    def test_implemented_and_closed_cips_get_no_hints(self):
+    def test_proposed_implemented_and_closed_cips_get_no_merged_hint(self):
         state = [gh_state("pr", 1, "merged")]
-        cips = {"by_status": {"implemented": [{"id": "a", "github_state": state}], "closed": [{"id": "b", "github_state": state}]}}
+        cips = {"by_status": {"proposed": [{"id": "p", "github_state": state}],
+                              "implemented": [{"id": "a", "github_state": state}],
+                              "closed": [{"id": "b", "github_state": state}]}}
         self.assertEqual(wn.github_steps(cips, {}), [])
 
     def test_completed_task_with_open_issue(self):
