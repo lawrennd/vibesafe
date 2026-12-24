@@ -2,11 +2,11 @@
 category: bugs
 created: "2026-01-25"
 id: 2026-01-25_fix-installation-tests-venv-migration-and-combine-tenets-path
-last_updated: "2026-01-25"
+last_updated: "2026-12-24"
 priority: High
 related_cips: []
 owner: Neil Lawrence
-status: Proposed
+status: Completed
 title: Fix installation test failures (venv migration/preservation and combine_tenets path)
 tags:
   - bug
@@ -46,11 +46,11 @@ VibeSafe’s installer treats `templates/` as the **source of truth** and copies
 
 ## Acceptance Criteria
 
-- [ ] Installer migrates a legacy VibeSafe-managed `.venv` to `.venv-vibesafe` on first install and removes the legacy directory.
-- [ ] Installer preserves an existing user/project `.venv` and still creates/uses `.venv-vibesafe` for VibeSafe tooling.
-- [ ] When both `.venv` and `.venv-vibesafe` exist and `.venv` appears unrelated to VibeSafe, installer emits a warning mentioning the orphaned `.venv` and does not delete it.
-- [ ] Installation tests no longer reference a non-existent `tenets/combine_tenets.py` path (either restore/provide the expected file location or update the tests to the correct source path).
-- [ ] `bats scripts/test/*.bats` passes in CI.
+- [x] Installer migrates a legacy VibeSafe-managed `.venv` to `.venv-vibesafe` on first install and removes the legacy directory.
+- [x] Installer preserves an existing user/project `.venv` and still creates/uses `.venv-vibesafe` for VibeSafe tooling.
+- [x] When both `.venv` and `.venv-vibesafe` exist and `.venv` appears unrelated to VibeSafe, installer emits a warning mentioning the orphaned `.venv` and does not delete it.
+- [x] Installation tests no longer reference a non-existent `tenets/combine_tenets.py` path (either restore/provide the expected file location or update the tests to the correct source path).
+- [x] `bats scripts/test/*.bats` passes in CI.
 
 ## Implementation Notes
 
@@ -69,3 +69,7 @@ VibeSafe’s installer treats `templates/` as the **source of truth** and copies
 ### 2026-01-25
 
 Task created after CI failures in installation test suite (VENV handling and tenet/cursor-rule generation setup).
+
+### 2026-12-24
+
+Verified fixed and closed. On `main`, CI run 51542358456 ("VibeSafe Installation Test") passes all 56 bats tests, including the four that failed here: VENV tests 9, 10 and 12 (old `.venv` migrated, project `.venv` preserved, orphaned `.venv` warning) and GENERATE test 18 (Cursor rules from project tenets). The tests now copy `templates/tenets/combine_tenets.py`, the canonical source. The venv fixes landed in PR #15 (`c0a89b5`, merged as `082645e`).

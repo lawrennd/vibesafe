@@ -2,8 +2,9 @@
 author: "Neil Lawrence"
 created: "2026-10-17"
 id: "001A"
-last_updated: "2026-10-17"
+last_updated: "2026-12-24"
 status: "In Progress"
+branch: "cip001A-optional-github-integration"
 compressed: false
 related_requirements:
   - "0011"  # Optional GitHub Collaboration Surface in Project Status

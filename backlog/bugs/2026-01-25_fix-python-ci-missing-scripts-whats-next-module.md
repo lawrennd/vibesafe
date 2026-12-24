@@ -2,11 +2,11 @@
 category: bugs
 created: "2026-01-25"
 id: 2026-01-25_fix-python-ci-missing-scripts-whats-next-module
-last_updated: "2026-01-25"
+last_updated: "2026-12-24"
 priority: High
 related_cips: []
 owner: Neil Lawrence
-status: Proposed
+status: Completed
 title: Fix Python CI failure from missing scripts.whats_next runtime module
 tags:
   - bug
@@ -39,10 +39,10 @@ Also note: **install-whats-next** (the venv/wrapper setup) is about runtime exec
 
 ## Acceptance Criteria
 
-- [ ] `python -m pytest tests/` passes in CI (including `tests/test_whats_next.py`).
-- [ ] `scripts/whats_next.py` exists (or tests are updated to patch the correct import path and the module is available as expected).
-- [ ] VibeSafe “installation” continues to ship a working `whats-next` command/wrapper and underlying implementation.
-- [ ] If `templates/scripts/whats_next.py` is the canonical source, establish and document the sync rule so repo + templates don’t drift again.
+- [x] `python -m pytest tests/` passes in CI (including `tests/test_whats_next.py`).
+- [x] `scripts/whats_next.py` exists (or tests are updated to patch the correct import path and the module is available as expected).
+- [x] VibeSafe “installation” continues to ship a working `whats-next` command/wrapper and underlying implementation.
+- [x] If `templates/scripts/whats_next.py` is the canonical source, establish and document the sync rule so repo + templates don’t drift again.
 
 ## Implementation Notes
 
@@ -69,3 +69,7 @@ Possible fixes (choose one, avoid split-brain):
 ### 2026-01-25
 
 Task created after observing recurring CI failures on `tests/test_whats_next.py` due to missing `scripts.whats_next` module.
+
+### 2026-12-24
+
+Verified fixed and closed. Fixed by `90d9cc7` ("Fix dogfooding tests for template-only runtime"): the tests load `templates/scripts/whats_next.py` under the `scripts.whats_next` import name via `tests/test_support.py`, so CI needs no materialized runtime copy (implementation note option 1 was not needed). `tests/test_template_runtime_sync.py` is the sync rule: when runtime copies exist, they must match the templates. "Python Tests" passes on every push to `main`, most recently run 51542358323.
