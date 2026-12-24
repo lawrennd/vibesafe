@@ -10,6 +10,9 @@ incident_date: "YYYY-MM-DD"
 spawned_cips: []          # IDs of CIPs created as follow-ups (e.g. ["001A"])
 spawned_backlog: []       # IDs of backlog tasks created as follow-ups
 spawned_requirements: []  # IDs of requirements created as follow-ups
+# github_issues: []       # Optional: incident issue numbers (CIP-001A)
+# github_prs: []          # Optional: fix pull request numbers (CIP-001A)
+# github_discussions: []  # Optional: incident discussion numbers (CIP-001A)
 tags:
   - coe
 ---

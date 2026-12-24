@@ -9,6 +9,9 @@ category: "features"  # features, bugs, documentation, infrastructure
 related_cips: []  # Required: CIPs this task implements (IDs like "0011")
 owner: "[Person responsible for the task]"
 dependencies: []  # Optional: Other task IDs this depends on
+# github_issues: []  # Optional: GitHub issue numbers tracking this task (CIP-001A)
+# github_prs: []  # Optional: pull request numbers implementing this task (CIP-001A)
+# github_discussions: []  # Optional: discussion numbers (CIP-001A)
 tags:
 - backlog
 - "[additional tags]"

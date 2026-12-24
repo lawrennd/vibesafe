@@ -198,6 +198,18 @@ Acceptance is a human decision, recorded in its own commit.
 
 **Checking**: `branch` is optional but encouraged. The validator warns when it is missing on Accepted / In Progress CIPs or does not match `cip{id}-…`, and looks for the CIP's backlog tasks on the declared branch as well as the current checkout.
 
+### 5a. Linking GitHub Work (CIP-001A)
+
+*Rule*: When a CIP has a design discussion or implementing PRs on GitHub, record their numbers in YAML frontmatter, not only in body prose.
+
+```yaml
+github_discussions: [7]
+github_prs: [101, 102]
+github_issues: [42]
+```
+
+Body "References" may mirror them for humans. `whats-next` reads the frontmatter, shows each item's title and state when `gh` is installed and authenticated, and stays silent otherwise. VibeSafe status is never changed from GitHub state: merging a PR does not mark the CIP Implemented.
+
 ### 6. Commit Messages
 
 *Rule*: Reference the CIP in your commit messages.

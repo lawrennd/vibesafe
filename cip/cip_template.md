@@ -10,6 +10,9 @@ related_cips: []  # Optional: Related CIPs (IDs like "0002")
 # blocked_by: "YYYY"  # Optional: CIP ID that blocks this (use with Deferred status)
 # superseded_by: "ZZZZ"  # Optional: CIP ID that replaces this (use with Rejected status)
 # branch: "cipXXXX-short-slug"  # Optional: work branch, set at acceptance (CIP-001C)
+# github_issues: []  # Optional: related GitHub issue numbers (CIP-001A)
+# github_prs: []  # Optional: implementing pull request numbers (CIP-001A)
+# github_discussions: []  # Optional: design discussion numbers (CIP-001A)
 tags:
 - cip
 - "[additional tags]"

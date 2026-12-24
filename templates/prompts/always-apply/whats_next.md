@@ -41,6 +41,7 @@ The script supports several command line options:
 - `--cip-only`: Only show CIP information
 - `--backlog-only`: Only show backlog information
 - `--quiet`: Suppress all output except next steps
+- `--no-github`: Skip GitHub enrichment (no `gh` calls)
 
 Examples:
 
@@ -88,7 +89,9 @@ To install:
 
 ## YAML Frontmatter
 
-The script checks for YAML frontmatter in CIPs and backlog items. All such files should have proper frontmatter with required metadata fields. For examples, see the [YAML Frontmatter Examples](mdc:../docs/yaml_frontmatter_examples.md) document.
+The script checks for YAML frontmatter in CIPs and backlog items. All such files should have proper frontmatter with required metadata fields.
+
+GitHub links belong in frontmatter too: `github_issues`, `github_prs` and `github_discussions` (lists of numbers; legacy `github_issue: 42` is accepted). When `gh` is installed and authenticated against a GitHub remote, `whats-next` shows each linked item's title and state and suggests follow-ups; otherwise it skips GitHub silently. It never changes VibeSafe status from GitHub state (CIP-001A). For examples, see the [YAML Frontmatter Examples](mdc:../docs/yaml_frontmatter_examples.md) document.
 
 ## Documentation
 
