@@ -47,14 +47,14 @@ Five unpushed CIPs and their work branch carried a number already in use on the 
 - 2026-10-28 — "CIP-Owned Work Branches" drafted locally as CIP-001B; left uncommitted.
 - 2026-12-23 12:43 — Another session commits "CIP-001B: Propose native Claude Code and Codex setup" on branch `cip001b-claude-codex-setup`.
 - 2026-12-23 12:52 — PR #14 merged to the remote default branch; CIP-001B is now published.
-- 2026-12-23 13:14 — CoE `2026-12-23_recurring-agent-corrections` commits the local CIP-001B draft and new CIPs 001C–001F to the local default branch (`ef9aad8`). No fetch beforehand; not pushed.
-- 2026-12-23 16:28 — Local CIP-001B accepted with `branch: cip001B-cip-owned-work-branches` (`1d5c56a`); worktree created; Phases 0–3 implemented on the branch over the next hours.
+- 2026-12-23 13:14 — CoE `2026-12-23_recurring-agent-corrections` commits the local CIP-001B draft and new CIPs 001C–001F to the local default branch (`30406ee`). No fetch beforehand; not pushed.
+- 2026-12-23 16:28 — Local CIP-001B accepted with `branch: cip001B-cip-owned-work-branches` (`3f6357a`); worktree created; Phases 0–3 implemented on the branch over the next hours.
 - 2026-12-23 ~20:50 — Phase 4 session start: `git fetch` shows `origin/main` five commits ahead, including the other CIP-001B. Work stopped; the maintainer chose the resolution.
-- 2026-12-23 ~21:00 — Renumbered on local main (`2d697bb`), merged `origin/main` (`66eea6e`), renamed the branch and worktree to `cip001C-…`, merged main into the branch (`8e65d05`), renumbered branch artifacts (`7166740`).
+- 2026-12-23 ~21:00 — Renumbered on local main (`9784439`), merged `origin/main` (`7f9dead`), renamed the branch and worktree to `cip001C-…`, merged main into the branch (`b5240af`), renumbered branch artifacts (`825763f`).
 
 ## Evidence / metrics
 
-- `git log main..origin/main` at detection: `2fafd3b`, `2bf38ca`, `3062d3d`, `b4280e0`, `aedf4fe` (subsequently rewritten on `origin/main` to `3b344e7`, `2bf38ca`, `968c0fe`, `28e6fd5`, `6ec52e9` to remove agent authorship).
+- `git log main..origin/main` at detection: `2fafd3b`, `c0a89b5`, `3062d3d`, `b4280e0`, `aedf4fe` (subsequently rewritten on `origin/main` to `082645e`, `c0a89b5`, `d4c7e2f`, `8c742d7`, `2c5ffcc` to remove agent authorship).
 - `git merge` of `origin/main` into local main conflicted on `cip/README.md` (both sides listed a CIP-001B).
 
 ## What happened
@@ -117,7 +117,7 @@ A CIP number was taken from the local checkout's highest number and committed lo
 - [x] Template/runtime drift — merging the remote left gitignored runtime copies stale and blocked the pre-commit hook in both checkouts
 - [x] Other: no tripwire comparing local CIP ids with the remote
 
-Related observation, not caused by this incident: the two commits on the remote from the other session (`aedf4fe` and `b4280e0`) were authored `Claude <noreply@anthropic.com>`, against the maintainer's rule that agents are never credited in git history. At the maintainer's request, published history on `origin/main` and `origin/cip001b-claude-codex-setup` was rewritten to attribute them to Neil Lawrence (`6ec52e9`, `28e6fd5`; merged as `968c0fe`, `3b344e7`). Prevention is covered by CIP-001D (agent conduct; opt-in commit-msg hook).
+Related observation, not caused by this incident: the two commits on the remote from the other session (`aedf4fe` and `b4280e0`) were authored `Claude <noreply@anthropic.com>`, against the maintainer's rule that agents are never credited in git history. At the maintainer's request, published history on `origin/main` and `origin/cip001b-claude-codex-setup` was rewritten to attribute them to Neil Lawrence (`2c5ffcc`, `8c742d7`; merged as `d4c7e2f`, `082645e`). On 2026-12-24 the maintainer also asked for the two `Generated with [Claude Code]` message lines (from 2026-01-04, in the commits titled "Add \"Why the Process?\" section to README" and "Fix broken tenet reference in req000D") and a `Co-authored-by: Cursor` trailer (in the commit titled "Add frontmatter to cip0013-compression checklist") to be removed. Those two further rewrites changed every descendant hash on `origin/main`, `origin/cip001b-claude-codex-setup` and `origin/fix-installer-venv-and-tenet-template`; trees, authors and dates are unchanged, and the hashes quoted in this CoE and in the Phase 4 task were updated to match. Prevention is covered by CIP-001D (agent conduct; opt-in commit-msg hook).
 
 ## Follow-up outputs
 
