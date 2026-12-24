@@ -7,7 +7,7 @@ related_tenets: []
 stakeholders:
 - project-teams
 - maintainers
-status: Implemented
+status: Validated
 tags:
 - tenets
 - sustainability

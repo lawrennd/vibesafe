@@ -1,7 +1,7 @@
 ---
 id: "0011"
 title: "Optional GitHub Collaboration Surface in Project Status"
-status: "Implemented"
+status: "Validated"
 priority: "Medium"
 created: "2026-10-17"
 last_updated: "2026-12-24"
