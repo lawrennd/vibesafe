@@ -1,7 +1,7 @@
 ---
 created: '2026-01-03'
 id: '0001'
-last_updated: '2026-01-09'
+last_updated: '2026-12-24'
 priority: High
 related_tenets:
   - effortless-context-restoration
@@ -9,7 +9,7 @@ related_tenets:
 stakeholders:
 - developers
 - ai-assistants
-status: Ready
+status: Implemented
 tags:
 - standardization
 - yaml
@@ -30,12 +30,12 @@ This standardization is foundational for building unified tools, generating summ
 
 ## Acceptance Criteria
 
-- [ ] All component types have consistent metadata structure
-- [ ] Metadata is machine-parseable and human-readable
-- [ ] Cross-references between components are bidirectional and validated
-- [ ] Tools can automatically discover relationships between components
+- [x] All component types have consistent metadata structure
+- [x] Metadata is machine-parseable and human-readable
+- [x] Cross-references between components are stored once (bottom-up), validated, and discoverable in both directions
+- [x] Tools can automatically discover relationships between components
 - [ ] Metadata schema is documented and examples provided
-- [ ] Existing VibeSafe components use the standard metadata format
+- [x] Existing VibeSafe components use the standard metadata format
 
 ## Notes
 
@@ -60,3 +60,9 @@ This standardization is foundational for building unified tools, generating summ
 - Scripts query for inverse: "Which requirements relate to tenet X?"
 
 Validation should be soft (warnings, not errors) to maintain flexibility.
+
+**Status (2026-12-24)**: Implemented through CIP-0011 (structure validator and standardized templates). Across VibeSafe's 170 component files, frontmatter parses cleanly and the validator reports no errors. Tenets now carry `last_updated` alongside `last_reviewed`.
+
+The cross-reference criterion was reworded to match the bottom-up linking design: links are stored once, pointing up the hierarchy, and tools query the inverse.
+
+The schema documentation criterion stays open until `docs/source/yaml_frontmatter_schema.md` matches practice (`backlog/documentation/2026-12-24_frontmatter-schema-drift.md`).

@@ -3,6 +3,7 @@ id: "effortless-context-restoration"
 title: "Effortless Context Restoration"
 status: "Active"
 created: "2026-01-09"
+last_updated: "2026-01-13"
 last_reviewed: "2026-01-09"
 review_frequency: "Annual"
 conflicts_with: ["user-autonomy", "simplicity-of-use"]

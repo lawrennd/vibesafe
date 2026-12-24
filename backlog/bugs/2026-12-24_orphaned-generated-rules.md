@@ -29,6 +29,8 @@ VibeSafe's own `.cursor/rules/` currently holds:
 
 Leave these files in place until the fix is tested against them.
 
+The tracked `templates/.cursor/rules/` directory is a stale legacy copy too: it still holds `requirements_rule.md`, `requirements_rule.mdc` and VibeSafe's own `project_tenet_validation-led-development.mdc`. The installer only copies it when `templates/prompts/` is missing, so either remove it or regenerate it from `templates/prompts/`.
+
 ## Acceptance Criteria
 
 - [ ] Generating prompts removes any `project_tenet_*.mdc` with no matching Active or Under Review tenet

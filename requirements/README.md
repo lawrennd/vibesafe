@@ -122,5 +122,5 @@ This creates bidirectional traceability while keeping each component focused on 
 
 ## Need Help?
 
-VibeSafe provides thinking tools for requirements discovery in the main documentation. These are reference materials to consult when stuck, not mandatory process steps.
+VibeSafe provides thinking tools for requirements discovery in the main documentation: see the [pattern catalog](https://github.com/lawrennd/vibesafe/tree/main/docs/source/patterns), which covers goal decomposition and stakeholder identification. These are reference materials to consult when stuck, not mandatory process steps.
 
