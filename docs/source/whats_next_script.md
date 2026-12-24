@@ -74,6 +74,7 @@ The script supports several command line options:
 - `--requirements-only`: Only show requirements information
 - `--compression-check`: Show detailed compression candidates (closed CIPs needing compression)
 - `--quiet`: Suppress all output except next steps
+- `--no-github`: Skip GitHub enrichment, so no `gh` calls are made
 
 Examples:
 
@@ -112,6 +113,14 @@ The next steps then suggest switching to the work branch or its worktree, or not
 ### Backlog Status
 
 Lists backlog items, highlighting high-priority items and those in progress, and identifies items missing YAML frontmatter.
+
+### GitHub Enrichment (optional)
+
+When a CIP, backlog task or CoE lists GitHub numbers in its frontmatter (`github_issues`, `github_prs`, `github_discussions`; [CIP-001A](../../cip/cip001A.md)), the listing shows each linked item's state and title beside the artifact, for example `— PR #16 merged "Fix CIP id parsing"`. A short **GitHub** section after the backlog lists up to five open PRs, naming the CIP whose declared `branch` a PR comes from, and up to five open issues labelled `vibesafe` if the repository uses that label. The label is a convention, not a requirement.
+
+Enrichment runs only when all three hold: `gh` is on `PATH`, `origin` points at `github.com` or a `github.*` Enterprise host, and `gh auth status` succeeds. Otherwise the script skips GitHub silently. It is read-only: `whats-next` never creates, closes or relabels GitHub items, and never changes VibeSafe status from GitHub state. It only suggests next steps when the two disagree, such as an In Progress CIP with an open PR, merged PRs on an Accepted or In Progress CIP, a Completed task whose issue is still open, or an open task whose issue is closed.
+
+**Performance**: each lookup is a network call. Results are cached for the run and capped at 25 `gh` calls; the repo glance is skipped when linked items have used half of that budget. A run with GitHub enrichment can therefore take a few seconds longer than the local-only target of under two seconds. Use `--no-github` when speed matters or you are offline.
 
 ### Recommended Next Steps
 

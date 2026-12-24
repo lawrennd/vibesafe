@@ -4,6 +4,7 @@ created: "2026-12-23"
 id: "001B"
 last_updated: "2026-12-23"
 status: "Proposed"
+github_prs: [14]
 compressed: false
 related_requirements:
   - "000B"  # AI Access to Project Tenets

@@ -162,11 +162,14 @@ Changed to In Progress as implementation has started.
 
 ### 6. Integration with GitHub
 
-*Rule*: Link backlog tasks to GitHub issues when applicable.
+*Rule*: When a task is tracked in GitHub, put the numbers in YAML frontmatter, not only in body prose (CIP-001A).
 
+```yaml
+github_issues: [42]
+github_prs: [101]
 ```
-- **GitHub Issue**: #42
-```
+
+A body "Related" line such as `- **GitHub Issue**: #42` may mirror the link for human readers, but frontmatter is the source `whats-next` reads. Legacy `github_issue: 42` still works. GitHub links are optional; never create an issue just to fill the field.
 
 ### 7. Integration with CIPs
 

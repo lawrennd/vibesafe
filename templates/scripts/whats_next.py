@@ -33,6 +33,8 @@ Returns:
 
 import os
 import sys
+import json
+import shutil
 import subprocess
 import re
 import glob
@@ -462,6 +464,9 @@ def scan_cips() -> Dict[str, Any]:
             }
             if frontmatter.get('branch'):
                 entry['branch'] = str(frontmatter['branch']).strip()
+            refs = github_refs(frontmatter)
+            if refs:
+                entry['github'] = refs
             if status == 'proposed':
                 entry['date'] = frontmatter.get('created', 'Unknown')
             elif status == 'closed':
@@ -659,6 +664,242 @@ def _cip_branch_steps(cips_info: Dict[str, Any]) -> List[str]:
     return steps
 
 
+# CIP-001A: optional, read-only GitHub enrichment via the `gh` CLI.
+GITHUB_CALL_BUDGET = 25
+GITHUB_TITLE_WIDTH = 40
+_GITHUB_FIELD_KINDS = (
+    ('github_issues', 'issue'),
+    ('github_prs', 'pr'),
+    ('github_discussions', 'discussion'),
+)
+_GITHUB_KIND_LABELS = {'issue': 'issue', 'pr': 'PR', 'discussion': 'discussion'}
+_GITHUB_DISCUSSION_QUERY = (
+    'query($owner:String!,$name:String!,$number:Int!){'
+    'repository(owner:$owner,name:$name){discussion(number:$number){number title closed}}}'
+)
+_validator_module = None
+
+
+def _load_validator():
+    """Load the sibling structure validator, which owns the GitHub field normalisation rules."""
+    global _validator_module
+    if _validator_module is None:
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'validate_vibesafe_structure.py')
+        spec = importlib.util.spec_from_file_location('_vibesafe_validator', path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _validator_module = module
+    return _validator_module
+
+
+def github_refs(frontmatter: Optional[Dict[str, Any]]) -> Dict[str, List[int]]:
+    """Return the non-empty ``github_*`` ID lists from frontmatter (legacy ``github_issue`` merged in)."""
+    if not frontmatter or not any(k.startswith('github_') for k in frontmatter):
+        return {}
+    refs = _load_validator().normalize_github_refs(frontmatter)
+    return {field: ids for field, ids in refs.items() if ids}
+
+
+def github_repo_from_url(url: str) -> Optional[Dict[str, str]]:
+    """Parse a git remote URL into ``{host, owner, name}`` when the host is GitHub or GitHub Enterprise."""
+    match = re.match(
+        r'^(?:[a-z+]+://)?(?:[^@/]+@)?([^/:]+)[:/]([^/]+)/([^/]+?)(?:\.git)?/?$',
+        (url or '').strip(),
+    )
+    if not match:
+        return None
+    host, owner, name = match.groups()
+    host = host.lower()
+    if host != 'github.com' and not host.startswith('github.'):
+        return None
+    return {'host': host, 'owner': owner, 'name': name}
+
+
+def github_eligible() -> Optional[Dict[str, str]]:
+    """Return the origin repo when `gh` is installed, origin is on GitHub, and `gh` is authenticated."""
+    if not shutil.which('gh'):
+        return None
+    url, rc = run_command(['git', 'remote', 'get-url', 'origin'])
+    repo = github_repo_from_url(url) if rc == 0 else None
+    if not repo:
+        return None
+    _, rc = run_command(['gh', 'auth', 'status', '--hostname', repo['host']])
+    return repo if rc == 0 else None
+
+
+class GitHubResolver:
+    """Look up GitHub issues, PRs and discussions, cached per run and capped at ``budget`` `gh` calls."""
+
+    def __init__(self, repo: Dict[str, str], budget: int = GITHUB_CALL_BUDGET):
+        self.repo = repo
+        self.budget = budget
+        self.calls = 0
+        self.skipped = 0
+        self._cache: Dict[Tuple[str, int], Optional[Dict[str, Any]]] = {}
+
+    @property
+    def slug(self) -> str:
+        prefix = '' if self.repo['host'] == 'github.com' else f"{self.repo['host']}/"
+        return f"{prefix}{self.repo['owner']}/{self.repo['name']}"
+
+    def gh_json(self, command: List[str]) -> Optional[Any]:
+        """Run a `gh` command within budget and parse its JSON output; None on any failure."""
+        if self.calls >= self.budget:
+            self.skipped += 1
+            return None
+        self.calls += 1
+        out, rc = run_command(command)
+        if rc != 0:
+            return None
+        try:
+            return json.loads(out)
+        except (TypeError, ValueError):
+            return None
+
+    def _command(self, kind: str, number: int) -> Optional[List[str]]:
+        if kind in ('issue', 'pr'):
+            return ['gh', kind, 'view', str(number), '--repo', self.slug, '--json', 'number,title,state']
+        if kind == 'discussion':
+            return ['gh', 'api', 'graphql', '--hostname', self.repo['host'],
+                    '-f', f'query={_GITHUB_DISCUSSION_QUERY}',
+                    '-F', f"owner={self.repo['owner']}", '-F', f"name={self.repo['name']}",
+                    '-F', f'number={number}', '--jq', '.data.repository.discussion']
+        return None
+
+    def view(self, kind: str, number: int) -> Optional[Dict[str, Any]]:
+        """Return ``{kind, number, title, state}`` with a lower-case state, or None if unavailable."""
+        key = (kind, number)
+        if key in self._cache:
+            return self._cache[key]
+        command = self._command(kind, number)
+        if command is None:
+            return None
+        skipped_before = self.skipped
+        data = self.gh_json(command)
+        if not isinstance(data, dict) or 'title' not in data:
+            if self.skipped == skipped_before:
+                self._cache[key] = None
+            return None
+        if kind == 'discussion':
+            state = 'closed' if data.get('closed') else 'open'
+        else:
+            state = str(data.get('state', '')).lower()
+        result = {'kind': kind, 'number': number, 'title': str(data['title']), 'state': state}
+        self._cache[key] = result
+        return result
+
+
+def annotate_github(resolver: GitHubResolver, info: Dict[str, Any]) -> None:
+    """Attach resolved ``github_state`` to every scanned entry in ``info['by_status']`` that has GitHub refs."""
+    for entries in (info.get('by_status') or {}).values():
+        for entry in entries:
+            refs = entry.get('github')
+            if not refs or 'github_state' in entry:
+                continue
+            states = []
+            for field, kind in _GITHUB_FIELD_KINDS:
+                for number in refs.get(field, []):
+                    state = resolver.view(kind, number)
+                    if state:
+                        states.append(state)
+            entry['github_state'] = states
+
+
+def _github_suffix(entry: Dict[str, Any]) -> str:
+    """Compact ``  — PR #16 merged "title"; issue #42 open "title"`` display for a scanned entry."""
+    parts = []
+    for item in entry.get('github_state') or []:
+        title = item['title']
+        if len(title) > GITHUB_TITLE_WIDTH:
+            title = title[:GITHUB_TITLE_WIDTH - 1].rstrip() + '…'
+        parts.append(f"{_GITHUB_KIND_LABELS[item['kind']]} #{item['number']} {item['state']} \"{title}\"")
+    return f"  — {'; '.join(parts)}" if parts else ''
+
+
+def _linked(entry: Dict[str, Any], kind: str, state: str) -> List[Dict[str, Any]]:
+    return [s for s in entry.get('github_state') or [] if s['kind'] == kind and s['state'] == state]
+
+
+def github_steps(cips_info: Dict[str, Any], backlog_info: Dict[str, Any]) -> List[str]:
+    """Soft next steps from mismatches between VibeSafe status and linked GitHub state.
+
+    Hints only: neither VibeSafe nor GitHub status is ever changed.
+    """
+    steps = []
+    cips = (cips_info or {}).get('by_status') or {}
+    for status in ('accepted', 'in_progress'):
+        for cip in cips.get(status, []):
+            open_prs = _linked(cip, 'pr', 'open')
+            for pr in open_prs:
+                steps.append(f"CIP {cip['id']} has open PR #{pr['number']} (\"{pr['title']}\"): review it; "
+                             f"mark the CIP Implemented once the work is complete")
+            merged = _linked(cip, 'pr', 'merged')
+            if merged and not open_prs:
+                numbers = ', '.join(f"#{pr['number']}" for pr in merged)
+                steps.append(f"PR {numbers} for CIP {cip['id']} is merged but the CIP is still "
+                             f"{status.replace('_', ' ').title()}: update its status if the implementation is done")
+
+    tasks = (backlog_info or {}).get('by_status') or {}
+    for status in ('completed', 'abandoned'):
+        for task in tasks.get(status, []):
+            for issue in _linked(task, 'issue', 'open'):
+                steps.append(f"Backlog task {task['id']} is {status.title()} but issue #{issue['number']} is still open: "
+                             f"close the issue or remove the link")
+    for status in ('proposed', 'ready', 'in_progress'):
+        for task in tasks.get(status, []):
+            for issue in _linked(task, 'issue', 'closed'):
+                steps.append(f"Issue #{issue['number']} is closed but backlog task {task['id']} is still "
+                             f"{status.replace('_', ' ').title()}: check whether the task is done")
+    return steps
+
+
+GITHUB_GLANCE_LIMIT = 5
+GITHUB_GLANCE_LABEL = 'vibesafe'
+
+
+def github_glance(resolver: GitHubResolver, limit: int = GITHUB_GLANCE_LIMIT) -> Dict[str, Any]:
+    """Open PRs plus open issues labelled ``vibesafe`` (when that label exists), at most ``limit`` each.
+
+    Skipped when linked-item lookups have already used half the call budget.
+    """
+    if resolver.calls >= resolver.budget // 2:
+        return {'skipped': True}
+    base = ['--repo', resolver.slug, '--state', 'open', '--limit', str(limit)]
+    prs = resolver.gh_json(['gh', 'pr', 'list', *base, '--json', 'number,title,headRefName,isDraft'])
+    issues = resolver.gh_json(['gh', 'issue', 'list', *base, '--label', GITHUB_GLANCE_LABEL,
+                               '--json', 'number,title'])
+    return {
+        'open_prs': prs if isinstance(prs, list) else [],
+        'labelled_issues': issues if isinstance(issues, list) else [],
+    }
+
+
+def print_github_glance(glance: Dict[str, Any], slug: str, cips_info: Dict[str, Any]) -> None:
+    """Print the compact repo glance, naming the CIP whose declared branch a PR comes from."""
+    if not glance or glance.get('skipped'):
+        return
+    cip_by_branch = {cip['branch']: cip['id']
+                     for entries in (cips_info.get('by_status') or {}).values()
+                     for cip in entries if cip.get('branch')}
+    print(f"{Colors.BOLD}GitHub ({slug}):{Colors.ENDC}")
+    prs = glance.get('open_prs') or []
+    print(f"  Open PRs: {len(prs)}" + (f" (showing up to {GITHUB_GLANCE_LIMIT})" if len(prs) >= GITHUB_GLANCE_LIMIT else ''))
+    for pr in prs:
+        notes = []
+        if pr.get('isDraft'):
+            notes.append('draft')
+        if pr.get('headRefName') in cip_by_branch:
+            notes.append(f"CIP {cip_by_branch[pr['headRefName']]}")
+        note = f" ({', '.join(notes)})" if notes else ''
+        print(f"    - #{pr['number']} {pr['title']}{note}")
+    issues = glance.get('labelled_issues') or []
+    if issues:
+        print(f"  Open issues labelled '{GITHUB_GLANCE_LABEL}': {len(issues)}")
+        for issue in issues:
+            print(f"    - #{issue['number']} {issue['title']}")
+    print("")
+
+
 def _status_from_checklist(content: str) -> str:
     """Return the normalized status of the last ticked box in a CIP's ``## Status`` section.
 
@@ -711,6 +952,9 @@ def scan_coes() -> Dict[str, Any]:
             'owner': frontmatter.get('owner', ''),
             'file': coe_file,
         }
+        refs = github_refs(frontmatter)
+        if refs:
+            entry['github'] = refs
 
         if status == 'open':
             coes_info['by_status']['open'].append(entry)
@@ -776,6 +1020,9 @@ def scan_backlog() -> Dict[str, Any]:
                     'title': frontmatter.get('title', 'Untitled'),
                     'path': backlog_file
                 }
+                refs = github_refs(frontmatter)
+                if refs:
+                    item_info['github'] = refs
                 
                 # Add to priority lists (exclude completed and abandoned items)
                 if priority in backlog_info['by_priority'] and status not in ['completed', 'abandoned']:
@@ -1624,6 +1871,7 @@ def generate_next_steps(git_info: Dict[str, Any], cips_info: Dict[str, Any],
 
     if cips_info:
         next_steps.extend(_cip_branch_steps(cips_info))
+    next_steps.extend(github_steps(cips_info, backlog_info))
     
     # Check for in-progress backlog items
     if backlog_info and backlog_info.get('by_status') and backlog_info['by_status'].get('in_progress'):
@@ -1734,6 +1982,7 @@ def main():
     parser.add_argument('--show-doc-spec', action='store_true', help='Display documentation specification (.vibesafe/documentation.yml)')
     parser.add_argument('--no-update', action='store_true', help='Skip running update scripts')
     parser.add_argument('--skip-validation', action='store_true', help='Skip VibeSafe structure validation')
+    parser.add_argument('--no-github', action='store_true', help='Skip GitHub enrichment (no gh calls)')
     args = parser.parse_args()
     
     if args.no_color:
@@ -1882,12 +2131,18 @@ def main():
                 print(f"  {Colors.YELLOW}{commit['hash']}{Colors.ENDC} {commit['message']}")
             print("")
     
+    # CIP-001A: GitHub enrichment is on only when gh, a GitHub origin and gh auth all work
+    github_repo = None if args.no_github else github_eligible()
+    github = GitHubResolver(github_repo) if github_repo else None
+
     # Get CIP info if not backlog-only
     cips_info = {}
     if not args.backlog_only and not args.requirements_only:
         cips_info = scan_cips()
         if not args.no_git:
             annotate_cip_branches(cips_info)
+        if github:
+            annotate_github(github, cips_info)
         
         if not args.quiet:
             print(f"{Colors.BOLD}CIPs:{Colors.ENDC}")
@@ -1899,18 +2154,18 @@ def main():
                     title = cip.get('title', 'Untitled')
                     if cip.get('no_frontmatter'):
                         title += f" {Colors.RED}(No frontmatter){Colors.ENDC}"
-                    print(f"    - {cip['id']}: {title}")
+                    print(f"    - {cip['id']}: {title}{_github_suffix(cip)}")
             
             if cips_info['by_status']['accepted']:
                 print(f"  {Colors.BLUE}Accepted:{Colors.ENDC} {len(cips_info['by_status']['accepted'])}")
                 for cip in cips_info['by_status']['accepted']:
-                    print(f"    - {cip['id']}: {cip.get('title', 'Untitled')}{_cip_branch_suffix(cip)}")
+                    print(f"    - {cip['id']}: {cip.get('title', 'Untitled')}{_cip_branch_suffix(cip)}{_github_suffix(cip)}")
             
             in_progress_cips = cips_info['by_status'].get('in_progress', [])
             if in_progress_cips:
                 print(f"  {Colors.BLUE}In Progress:{Colors.ENDC} {len(in_progress_cips)}")
                 for cip in in_progress_cips:
-                    print(f"    - {cip['id']}: {cip.get('title', 'Untitled')}{_cip_branch_suffix(cip)}")
+                    print(f"    - {cip['id']}: {cip.get('title', 'Untitled')}{_cip_branch_suffix(cip)}{_github_suffix(cip)}")
             
             if cips_info['by_status']['implemented']:
                 print(f"  {Colors.GREEN}Implemented:{Colors.ENDC} {len(cips_info['by_status']['implemented'])}")
@@ -1931,6 +2186,8 @@ def main():
 
         # CoE section (CIP-0016): shown alongside CIPs when coe/ directory exists
         coes_info = scan_coes()
+        if coes_info and github:
+            annotate_github(github, coes_info)
         if coes_info and not args.quiet:
             open_coes = coes_info['by_status']['open']
             analysed_coes = coes_info['by_status']['analysed']
@@ -1940,11 +2197,11 @@ def main():
             if open_coes:
                 print(f"  {Colors.RED}Open:{Colors.ENDC} {len(open_coes)}")
                 for coe in open_coes:
-                    print(f"    - [Class {coe['class']}] {coe['title']} ({coe['id']})")
+                    print(f"    - [Class {coe['class']}] {coe['title']} ({coe['id']}){_github_suffix(coe)}")
             if analysed_coes:
                 print(f"  {Colors.YELLOW}Analysed:{Colors.ENDC} {len(analysed_coes)}")
                 for coe in analysed_coes:
-                    print(f"    - [Class {coe['class']}] {coe['title']} ({coe['id']})")
+                    print(f"    - [Class {coe['class']}] {coe['title']} ({coe['id']}){_github_suffix(coe)}")
             if closed_coes:
                 print(f"  Closed: {len(closed_coes)}")
             print("")
@@ -1953,6 +2210,8 @@ def main():
     backlog_info = {}
     if not args.cip_only and not args.requirements_only:
         backlog_info = scan_backlog()
+        if github:
+            annotate_github(github, backlog_info)
         
         if not args.quiet:
             print(f"{Colors.BOLD}Backlog:{Colors.ENDC}")
@@ -1961,24 +2220,28 @@ def main():
             if backlog_info['by_status']['in_progress']:
                 print(f"  {Colors.BLUE}In Progress:{Colors.ENDC} {len(backlog_info['by_status']['in_progress'])}")
                 for task in backlog_info['by_status']['in_progress']:
-                    print(f"    - {task['title']} ({task['id']})")
+                    print(f"    - {task['title']} ({task['id']}){_github_suffix(task)}")
             
             if backlog_info['by_status']['ready']:
                 print(f"  {Colors.GREEN}Ready:{Colors.ENDC} {len(backlog_info['by_status']['ready'])}")
                 for task in backlog_info['by_status']['ready']:
-                    print(f"    - {task['title']} ({task['id']})")
+                    print(f"    - {task['title']} ({task['id']}){_github_suffix(task)}")
             
             if backlog_info['by_status']['proposed']:
                 print(f"  {Colors.YELLOW}Proposed:{Colors.ENDC} {len(backlog_info['by_status']['proposed'])}")
                 for task in backlog_info['by_status']['proposed']:
-                    print(f"    - {task['title']} ({task['id']})")
+                    print(f"    - {task['title']} ({task['id']}){_github_suffix(task)}")
             
             if backlog_info['by_priority']['high']:
                 print(f"  {Colors.RED}High Priority:{Colors.ENDC} {len(backlog_info['by_priority']['high'])}")
                 for task in backlog_info['by_priority']['high']:
-                    print(f"    - {task['title']} ({task['id']})")
+                    print(f"    - {task['title']} ({task['id']}){_github_suffix(task)}")
             
             print("")
+
+    full_view = not (args.cip_only or args.backlog_only or args.requirements_only)
+    if github and full_view and not args.quiet:
+        print_github_glance(github_glance(github), github.slug, cips_info)
     
     # Get requirements info if not cip-only or backlog-only, or if requirements-only
     requirements_info = {}
@@ -2039,6 +2302,7 @@ def main():
         "cips_info": cips_info,
         "backlog_info": backlog_info,
         "requirements_info": requirements_info,
+        "github_repo": github_repo,
         "args": args,
     }
 

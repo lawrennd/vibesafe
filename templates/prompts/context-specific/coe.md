@@ -127,6 +127,7 @@ When working in a VibeSafe project:
 4. Keep CoEs blameless: critique process and tooling, not people
 5. Scale ceremony by class: abbreviated Class 0; full questions + 5 Whys for Class 1+
 6. Pause for human ownership: every CoE needs a single-threaded human `owner`
+7. If the incident has a GitHub issue, discussion or fix PR, record the numbers in YAML frontmatter (`github_issues`, `github_discussions`, `github_prs`; CIP-001A), not only in body prose
 
 ### Natural Breakpoints
 

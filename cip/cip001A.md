@@ -3,8 +3,9 @@ author: "Neil Lawrence"
 created: "2026-10-17"
 id: "001A"
 last_updated: "2026-12-24"
-status: "In Progress"
+status: "Implemented"
 branch: "cip001A-optional-github-integration"
+github_prs: [11]
 compressed: false
 related_requirements:
   - "0011"  # Optional GitHub Collaboration Surface in Project Status
@@ -34,7 +35,7 @@ title: "Optional GitHub Issues, PRs, and Discussions Integration"
 - [x] Proposed - Initial idea documented
 - [x] Accepted - Approved, ready to start work (2026-10-17)
 - [x] In Progress - Actively being implemented (2026-10-17)
-- [ ] Implemented - Work complete, awaiting verification
+- [x] Implemented - Work complete, awaiting verification (2026-12-24)
 - [ ] Closed - Verified and complete
 - [ ] Rejected - Will not be implemented
 - [ ] Deferred - Postponed
@@ -186,10 +187,10 @@ Specifically:
 
 - [x] Design documented (this CIP, Proposed → Accepted)
 - [x] Phase 0: Validator / normalization + tests — `backlog/features/2026-10-17_cip001A-phase0-normalization.md`
-- [ ] Phase 1: Templates and agent prompts — `backlog/features/2026-10-17_cip001A-phase1-templates-prompts.md`
-- [ ] Phase 2: `whats-next` Layer 1 + `--no-github` — `backlog/features/2026-10-17_cip001A-phase2-whats-next-layer1.md`
-- [ ] Phase 3: Soft next-steps + Layer 2 glance — `backlog/features/2026-10-17_cip001A-phase3-next-steps-glance.md`
-- [ ] Phase 4: Dogfood on VibeSafe itself — `backlog/features/2026-10-17_cip001A-phase4-dogfood.md`
+- [x] Phase 1: Templates and agent prompts — `backlog/features/2026-10-17_cip001A-phase1-templates-prompts.md`
+- [x] Phase 2: `whats-next` Layer 1 + `--no-github` — `backlog/features/2026-10-17_cip001A-phase2-whats-next-layer1.md`
+- [x] Phase 3: Soft next-steps + Layer 2 glance — `backlog/features/2026-10-17_cip001A-phase3-next-steps-glance.md`
+- [x] Phase 4: Dogfood on VibeSafe itself — `backlog/features/2026-10-17_cip001A-phase4-dogfood.md`
 
 ## References
 

@@ -7,6 +7,7 @@ priority: High
 related_cips: []
 owner: Neil Lawrence
 status: Completed
+github_prs: [15]
 title: Installer deletes small project .venv and turns tenet_template.md into an always-applied rule
 tags:
   - bug

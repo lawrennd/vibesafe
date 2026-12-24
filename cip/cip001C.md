@@ -5,6 +5,7 @@ id: "001C"
 last_updated: "2026-12-24"
 status: "Closed"
 branch: "cip001C-cip-owned-work-branches"
+github_prs: [16, 17]
 compressed: true
 related_requirements:
   - "0012"  # Concurrent CIP Work Without Silent Collision

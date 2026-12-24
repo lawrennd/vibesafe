@@ -1,10 +1,10 @@
 ---
 id: "0011"
 title: "Optional GitHub Collaboration Surface in Project Status"
-status: "In Progress"
+status: "Implemented"
 priority: "Medium"
 created: "2026-10-17"
-last_updated: "2026-10-17"
+last_updated: "2026-12-24"
 related_tenets:
   - effortless-context-restoration
   - simplicity-of-use
@@ -38,13 +38,13 @@ VibeSafe documents that correspond to GitHub work should be able to declare thos
 
 ## Acceptance Criteria
 
-- [ ] When GitHub + authenticated `gh` are available, project status can include linked Issues, PRs, and Discussions for VibeSafe artifacts that declare those links
-- [ ] When GitHub/`gh`/auth is unavailable, project status works unchanged with no hard failure
-- [ ] Users are not required to create GitHub Issues, PRs, or Discussions for VibeSafe to function
-- [ ] Linked GitHub identifiers live in artifact metadata (not only free-text body sections)
-- [ ] Closing or merging a GitHub item does not automatically change VibeSafe artifact status (no silent bidirectional sync)
-- [ ] Status output remains readable by both humans and AI assistants
-- [ ] Projects without a GitHub remote are not prompted to adopt GitHub
+- [x] When GitHub + authenticated `gh` are available, project status can include linked Issues, PRs, and Discussions for VibeSafe artifacts that declare those links
+- [x] When GitHub/`gh`/auth is unavailable, project status works unchanged with no hard failure
+- [x] Users are not required to create GitHub Issues, PRs, or Discussions for VibeSafe to function
+- [x] Linked GitHub identifiers live in artifact metadata (not only free-text body sections)
+- [x] Closing or merging a GitHub item does not automatically change VibeSafe artifact status (no silent bidirectional sync)
+- [x] Status output remains readable by both humans and AI assistants
+- [x] Projects without a GitHub remote are not prompted to adopt GitHub
 
 ## Notes (Optional)
 
