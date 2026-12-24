@@ -259,6 +259,110 @@ class TestScansRecordRefs(unittest.TestCase):
         self.assertEqual(coes["by_status"]["open"][0]["github"], {"github_discussions": [7]})
 
 
+def gh_state(kind, number, state, title="T"):
+    return {"kind": kind, "number": number, "title": title, "state": state}
+
+
+class TestGithubSteps(unittest.TestCase):
+    def test_in_progress_cip_with_open_pr(self):
+        cips = {"by_status": {"in_progress": [{"id": "cip001A", "github_state": [gh_state("pr", 18, "open", "Deliver")]}]}}
+        steps = wn.github_steps(cips, {})
+        self.assertEqual(len(steps), 1)
+        self.assertIn("CIP cip001A has open PR #18", steps[0])
+
+    def test_merged_pr_on_unimplemented_cip(self):
+        cips = {"by_status": {"accepted": [{"id": "cip0011", "github_state": [gh_state("pr", 16, "merged"), gh_state("pr", 17, "merged")]}]}}
+        steps = wn.github_steps(cips, {})
+        self.assertEqual(steps, ["PR #16, #17 for CIP cip0011 is merged but the CIP is still Accepted: "
+                                 "update its status if the implementation is done"])
+
+    def test_merged_pr_hint_waits_while_another_pr_is_open(self):
+        cips = {"by_status": {"in_progress": [{"id": "c", "github_state": [gh_state("pr", 1, "merged"), gh_state("pr", 2, "open")]}]}}
+        steps = wn.github_steps(cips, {})
+        self.assertEqual(len(steps), 1)
+        self.assertIn("open PR #2", steps[0])
+
+    def test_implemented_and_closed_cips_get_no_hints(self):
+        state = [gh_state("pr", 1, "merged")]
+        cips = {"by_status": {"implemented": [{"id": "a", "github_state": state}], "closed": [{"id": "b", "github_state": state}]}}
+        self.assertEqual(wn.github_steps(cips, {}), [])
+
+    def test_completed_task_with_open_issue(self):
+        backlog = {"by_status": {"completed": [{"id": "t1", "github_state": [gh_state("issue", 42, "open")]}]}}
+        steps = wn.github_steps({}, backlog)
+        self.assertEqual(steps, ["Backlog task t1 is Completed but issue #42 is still open: close the issue or remove the link"])
+
+    def test_open_task_with_closed_issue(self):
+        backlog = {"by_status": {"in_progress": [{"id": "t2", "github_state": [gh_state("issue", 9, "closed")]}]}}
+        steps = wn.github_steps({}, backlog)
+        self.assertEqual(steps, ["Issue #9 is closed but backlog task t2 is still In Progress: check whether the task is done"])
+
+    def test_no_state_no_hints(self):
+        self.assertEqual(wn.github_steps({}, {}), [])
+        self.assertEqual(wn.github_steps(None, None), [])
+        self.assertEqual(wn.github_steps({"by_status": {"in_progress": [{"id": "x"}]}}, {}), [])
+
+    def test_generate_next_steps_includes_github_hints(self):
+        cips = {"by_status": {"in_progress": [{"id": "c1", "title": "C", "github_state": [gh_state("pr", 5, "open")]}]}}
+        steps = wn.generate_next_steps({}, cips, {}, {}, {}, {}, {})
+        self.assertTrue(any("open PR #5" in s for s in steps))
+
+
+class TestGlance(unittest.TestCase):
+    def test_lists_open_prs_and_labelled_issues(self):
+        calls = []
+        run = fake_gh({
+            ("gh", "pr", "list"): [{"number": 18, "title": "Deliver", "headRefName": "cip001A-x", "isDraft": False}],
+            ("gh", "issue", "list"): [{"number": 3, "title": "Bug"}],
+        }, calls)
+        with patch.object(wn, "run_command", side_effect=run):
+            glance = wn.github_glance(wn.GitHubResolver(REPO))
+        self.assertEqual(glance["open_prs"][0]["number"], 18)
+        self.assertEqual(glance["labelled_issues"][0]["number"], 3)
+        self.assertIn("5", calls[0])
+        self.assertIn("vibesafe", calls[1])
+
+    def test_missing_label_or_failure_gives_empty_lists(self):
+        with patch.object(wn, "run_command", side_effect=fake_gh({})):
+            glance = wn.github_glance(wn.GitHubResolver(REPO))
+        self.assertEqual(glance, {"open_prs": [], "labelled_issues": []})
+
+    def test_skipped_when_layer_one_used_half_the_budget(self):
+        resolver = wn.GitHubResolver(REPO, budget=4)
+        resolver.calls = 2
+        with patch.object(wn, "run_command") as run:
+            self.assertEqual(wn.github_glance(resolver), {"skipped": True})
+            run.assert_not_called()
+
+    def test_print_names_cip_branch_and_draft(self):
+        glance = {
+            "open_prs": [{"number": 18, "title": "Deliver", "headRefName": "cip001A-x", "isDraft": True},
+                         {"number": 19, "title": "Other", "headRefName": "misc"}],
+            "labelled_issues": [{"number": 3, "title": "Bug"}],
+        }
+        cips = {"by_status": {"in_progress": [{"id": "cip001A", "branch": "cip001A-x"}]}}
+        with patch("builtins.print") as printed:
+            wn.print_github_glance(glance, "acme/widgets", cips)
+        text = "\n".join(str(c.args[0]) if c.args else "" for c in printed.call_args_list)
+        self.assertIn("#18 Deliver (draft, CIP cip001A)", text)
+        self.assertIn("#19 Other", text)
+        self.assertIn("labelled 'vibesafe': 1", text)
+
+    def test_print_shows_cap_note_and_skips_empty_issue_list(self):
+        glance = {"open_prs": [{"number": n, "title": "p"} for n in range(5)], "labelled_issues": []}
+        with patch("builtins.print") as printed:
+            wn.print_github_glance(glance, "acme/widgets", {})
+        text = "\n".join(str(c.args[0]) if c.args else "" for c in printed.call_args_list)
+        self.assertIn("showing up to 5", text)
+        self.assertNotIn("labelled", text)
+
+    def test_print_nothing_when_skipped(self):
+        with patch("builtins.print") as printed:
+            wn.print_github_glance({"skipped": True}, "acme/widgets", {})
+            wn.print_github_glance({}, "acme/widgets", {})
+        printed.assert_not_called()
+
+
 class TestMainFlag(unittest.TestCase):
     def _run_main(self, argv):
         with patch.object(sys, "argv", ["whats_next.py", "--no-update", "--skip-validation", "--no-git"] + argv), \
@@ -273,6 +377,19 @@ class TestMainFlag(unittest.TestCase):
 
     def test_probe_runs_by_default(self):
         self.assertTrue(self._run_main([]).called)
+
+    def test_eligible_run_annotates_and_shows_glance(self):
+        run = fake_gh({
+            ("gh", "pr", "list"): [{"number": 18, "title": "Deliver", "headRefName": "b"}],
+        })
+        with patch.object(sys, "argv", ["whats_next.py", "--no-update", "--skip-validation", "--no-git"]), \
+                patch.object(wn, "github_eligible", return_value=REPO), \
+                patch.object(wn, "run_command", side_effect=run), \
+                patch("builtins.print") as printed:
+            wn.main()
+        text = "\n".join(str(c.args[0]) if c.args else "" for c in printed.call_args_list)
+        self.assertIn("GitHub (acme/widgets)", text)
+        self.assertIn("#18 Deliver", text)
 
 
 if __name__ == "__main__":

@@ -816,6 +816,91 @@ def _github_suffix(entry: Dict[str, Any]) -> str:
     return f"  — {'; '.join(parts)}" if parts else ''
 
 
+def _linked(entry: Dict[str, Any], kind: str, state: str) -> List[Dict[str, Any]]:
+    return [s for s in entry.get('github_state') or [] if s['kind'] == kind and s['state'] == state]
+
+
+def github_steps(cips_info: Dict[str, Any], backlog_info: Dict[str, Any]) -> List[str]:
+    """Soft next steps from mismatches between VibeSafe status and linked GitHub state.
+
+    Hints only: neither VibeSafe nor GitHub status is ever changed.
+    """
+    steps = []
+    cips = (cips_info or {}).get('by_status') or {}
+    for status in ('accepted', 'in_progress'):
+        for cip in cips.get(status, []):
+            for pr in _linked(cip, 'pr', 'open'):
+                steps.append(f"CIP {cip['id']} has open PR #{pr['number']} (\"{pr['title']}\"): review it; "
+                             f"mark the CIP Implemented once the work is complete")
+    for status in ('proposed', 'accepted', 'in_progress'):
+        for cip in cips.get(status, []):
+            merged = _linked(cip, 'pr', 'merged')
+            if merged and not _linked(cip, 'pr', 'open'):
+                numbers = ', '.join(f"#{pr['number']}" for pr in merged)
+                steps.append(f"PR {numbers} for CIP {cip['id']} is merged but the CIP is still "
+                             f"{status.replace('_', ' ').title()}: update its status if the implementation is done")
+
+    tasks = (backlog_info or {}).get('by_status') or {}
+    for status in ('completed', 'abandoned'):
+        for task in tasks.get(status, []):
+            for issue in _linked(task, 'issue', 'open'):
+                steps.append(f"Backlog task {task['id']} is {status.title()} but issue #{issue['number']} is still open: "
+                             f"close the issue or remove the link")
+    for status in ('proposed', 'ready', 'in_progress'):
+        for task in tasks.get(status, []):
+            for issue in _linked(task, 'issue', 'closed'):
+                steps.append(f"Issue #{issue['number']} is closed but backlog task {task['id']} is still "
+                             f"{status.replace('_', ' ').title()}: check whether the task is done")
+    return steps
+
+
+GITHUB_GLANCE_LIMIT = 5
+GITHUB_GLANCE_LABEL = 'vibesafe'
+
+
+def github_glance(resolver: GitHubResolver, limit: int = GITHUB_GLANCE_LIMIT) -> Dict[str, Any]:
+    """Open PRs plus open issues labelled ``vibesafe`` (when that label exists), at most ``limit`` each.
+
+    Skipped when linked-item lookups have already used half the call budget.
+    """
+    if resolver.calls >= resolver.budget // 2:
+        return {'skipped': True}
+    base = ['--repo', resolver.slug, '--state', 'open', '--limit', str(limit)]
+    prs = resolver.gh_json(['gh', 'pr', 'list', *base, '--json', 'number,title,headRefName,isDraft'])
+    issues = resolver.gh_json(['gh', 'issue', 'list', *base, '--label', GITHUB_GLANCE_LABEL,
+                               '--json', 'number,title'])
+    return {
+        'open_prs': prs if isinstance(prs, list) else [],
+        'labelled_issues': issues if isinstance(issues, list) else [],
+    }
+
+
+def print_github_glance(glance: Dict[str, Any], slug: str, cips_info: Dict[str, Any]) -> None:
+    """Print the compact repo glance, naming the CIP whose declared branch a PR comes from."""
+    if not glance or glance.get('skipped'):
+        return
+    cip_by_branch = {cip['branch']: cip['id']
+                     for entries in (cips_info.get('by_status') or {}).values()
+                     for cip in entries if cip.get('branch')}
+    print(f"{Colors.BOLD}GitHub ({slug}):{Colors.ENDC}")
+    prs = glance.get('open_prs') or []
+    print(f"  Open PRs: {len(prs)}" + (f" (showing up to {GITHUB_GLANCE_LIMIT})" if len(prs) >= GITHUB_GLANCE_LIMIT else ''))
+    for pr in prs:
+        notes = []
+        if pr.get('isDraft'):
+            notes.append('draft')
+        if pr.get('headRefName') in cip_by_branch:
+            notes.append(f"CIP {cip_by_branch[pr['headRefName']]}")
+        note = f" ({', '.join(notes)})" if notes else ''
+        print(f"    - #{pr['number']} {pr['title']}{note}")
+    issues = glance.get('labelled_issues') or []
+    if issues:
+        print(f"  Open issues labelled '{GITHUB_GLANCE_LABEL}': {len(issues)}")
+        for issue in issues:
+            print(f"    - #{issue['number']} {issue['title']}")
+    print("")
+
+
 def _status_from_checklist(content: str) -> str:
     """Return the normalized status of the last ticked box in a CIP's ``## Status`` section.
 
@@ -1787,6 +1872,7 @@ def generate_next_steps(git_info: Dict[str, Any], cips_info: Dict[str, Any],
 
     if cips_info:
         next_steps.extend(_cip_branch_steps(cips_info))
+    next_steps.extend(github_steps(cips_info, backlog_info))
     
     # Check for in-progress backlog items
     if backlog_info and backlog_info.get('by_status') and backlog_info['by_status'].get('in_progress'):
@@ -2153,6 +2239,10 @@ def main():
                     print(f"    - {task['title']} ({task['id']}){_github_suffix(task)}")
             
             print("")
+
+    full_view = not (args.cip_only or args.backlog_only or args.requirements_only)
+    if github and full_view and not args.quiet:
+        print_github_glance(github_glance(github), github.slug, cips_info)
     
     # Get requirements info if not cip-only or backlog-only, or if requirements-only
     requirements_info = {}
