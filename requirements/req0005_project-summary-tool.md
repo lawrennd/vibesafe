@@ -10,7 +10,7 @@ stakeholders:
 - developers
 - project-managers
 - ai-assistants
-status: Implemented
+status: Validated
 tags:
 - visibility
 - status

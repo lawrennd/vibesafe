@@ -3,9 +3,9 @@ author: "Neil Lawrence"
 created: "2026-10-17"
 id: "001A"
 last_updated: "2026-12-24"
-status: "Implemented"
+status: "Closed"
 branch: "cip001A-optional-github-integration"
-github_prs: [11]
+github_prs: [11, 18]
 compressed: false
 related_requirements:
   - "0011"  # Optional GitHub Collaboration Surface in Project Status
@@ -36,7 +36,7 @@ title: "Optional GitHub Issues, PRs, and Discussions Integration"
 - [x] Accepted - Approved, ready to start work (2026-10-17)
 - [x] In Progress - Actively being implemented (2026-10-17)
 - [x] Implemented - Work complete, awaiting verification (2026-12-24)
-- [ ] Closed - Verified and complete
+- [x] Closed - Verified and complete (2026-12-24 - PR #18 merged)
 - [ ] Rejected - Will not be implemented
 - [ ] Deferred - Postponed
 
