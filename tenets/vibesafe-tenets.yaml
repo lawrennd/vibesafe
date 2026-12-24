@@ -1,63 +1,320 @@
 tenets:
-- !!python/object/apply:collections.OrderedDict
-  - - - id
-      - documentation-as-code
-    - - title
-      - Documentation and Implementation as a Unified Whole
-    - - description
-      - Documentation and implementation should be treated as a unified, interdependent
-        system rather than separate concerns. Documentation guides implementation
-        by establishing clear goals and expectations, while implementation embodies
-        and validates that documentation through self-documenting design. This bidirectional
-        relationship ensures that our systems remain understandable, accurate, and
-        maintainable.
-    - - quote
-      - Document to guide implementation; implement to validate documentation.
-- !!python/object/apply:collections.OrderedDict
-  - - - id
-      - information-exploration-patterns
-    - - title
-      - Information Exploration Patterns
-    - - description
-      - VibeSafe supports different patterns of information exploration, from detailed
-        focus on specific improvements to broader conceptual navigation. This approach
-        parallels how humans naturally navigate information spaces, allowing both
-        fine-grained understanding and big-picture perspective.
-    - - quote
-      - Navigate from detail to context and back again.
-- !!python/object/apply:collections.OrderedDict
-  - - - id
-      - shared-information-landmarks
-    - - title
-      - Shared Information Landmarks
-    - - description
-      - VibeSafe creates explicit "information landmarks" in code and documentation
-        that serve as fixed reference points for both humans and AI systems. These
-        landmarks provide a shared conceptual framework that grounds understanding
-        and enables reliable exploration of complex information spaces.
-    - - quote
-      - Reliable collaboration requires shared reference points.
-- !!python/object/apply:collections.OrderedDict
-  - - - id
-      - simplicity-of-use
-    - - title
-      - Simplicity at All Levels
-    - - description
-      - We prioritize ease of adoption and daily use over theoretical elegance or
-        technical prowess. VibeSafe should be lightweight in implementation, with
-        minimal dependencies that are commonly available. We favor simplicity both
-        in user experience and in implementation.
-    - - quote
-      - Simplicity matters everywhere - in usage, code, and dependencies.
-- !!python/object/apply:collections.OrderedDict
-  - - - id
-      - user-autonomy
-    - - title
-      - User Autonomy Over Prescription
-    - - description
-      - We provide tools and frameworks that respect users' freedom to make their
-        own architectural and implementation choices. We avoid making decisions that
-        restrict users unnecessarily. When designing solutions, we build flexibility
-        in from the start rather than imposing our preferred approach.
-    - - quote
-      - We optimize for configurability over our own preferences.
+- id: documentation-as-code
+  title: Documentation and Implementation as a Unified Whole
+  description: Documentation and implementation should be treated as a unified, interdependent
+    system rather than separate concerns. Documentation guides implementation by establishing
+    clear goals and expectations, while implementation embodies and validates that
+    documentation through self-documenting design. This bidirectional relationship
+    ensures that our systems remain understandable, accurate, and maintainable.
+  quote: Document to guide implementation; implement to validate documentation.
+  examples: '- Writing CIPs that define expected behaviors, then implementing systems
+    that inherently demonstrate those behaviors
+
+    - API documentation that defines interfaces, paired with code that uses clear
+    naming and structure matching the documentation
+
+    - Directory structures that follow the same organization described in documentation
+
+    - Configuration options with names that directly reflect their documented purpose
+
+    - Environment variables that document their purpose through their naming
+
+    - Tests that serve as working examples of documented behaviors'
+  counter_examples: '- Documentation that describes one behavior while code implements
+    another
+
+    - Hard-coded magic values that require separate explanation
+
+    - Systems that can only be understood by reading extensive external documentation
+
+    - Adding features without updating both implementation and documentation
+
+    - Implementation that requires documentation to be understandable'
+  conflicts: '- May appear to slow initial development by requiring both clear documentation
+    and self-documenting code
+
+    - Resolution: The investment pays off through reduced maintenance burden and fewer
+    misunderstandings'
+  version: 1.0 (2025-05-05)
+  status: Active
+- id: effortless-context-restoration
+  title: Effortless Context Restoration
+  description: "Software development work is intermittent\u2014developers context-switch\
+    \ between projects, return after days or weeks away, and often juggle multiple\
+    \ codebases simultaneously. VibeSafe must enable developers to **quickly understand\
+    \ project state and make informed decisions** without requiring them to remember\
+    \ previous context or reconstruct where they left off.\n\nThis tenet recognizes\
+    \ that cognitive load is the enemy of progress, but **agency is essential**. VibeSafe\
+    \ should reduce the mental burden of tracking state while keeping developers firmly\
+    \ in control of all decisions.\n\nDevelopers should not need to:\n- Remember which\
+    \ CIPs are in progress\n- Recall which backlog tasks are ready to work on\n- Reconstruct\
+    \ what requirements need attention\n- Figure out which files are missing YAML\
+    \ frontmatter\n- Remember what branch they're on or what they last committed\n\
+    - Manually track relationships between requirements, CIPs, and backlog tasks\n\
+    \nInstead, VibeSafe's `./whats-next` tool answers three questions instantly:\n\
+    1. **Where am I?** (Git status, current branch, recent commits)\n2. **What's missing?**\
+    \ (Files needing frontmatter, incomplete documentation)\n3. **What's next?** (Prioritized\
+    \ recommendations\u2014developer decides what to do)\n\n**Critical distinction**:\
+    \ VibeSafe **informs and suggests**, it never **decides or acts** without explicit\
+    \ developer command. Every action requires developer initiation. The goal is effortless\
+    \ context restoration so developers can make quick, confident decisions\u2014\
+    not to automate away their agency.\n\nThis is fundamentally about respecting that\
+    \ software development competes with work, meetings, other projects, and life.\
+    \ A system that requires sustained focus and perfect memory will fail; a system\
+    \ that enables quick, informed decision-making will succeed."
+  quote: "The system remembers, so you don't have to\u2014but you're always in control."
+  examples: "### Good: Single Command Status Check\n\n```bash\n# Developer returns\
+    \ after 2 weeks away\n./whats-next\n\n\U0001F4CB Requirements Status\n  Total:\
+    \ 16 requirements\n  Implemented: 8\n  In Progress: 4 (REQ-0005, REQ-0006, REQ-000D,\
+    \ REQ-000F)\n  Ready: 4\n\n\U0001F3AF CIP Status\n  Accepted: 2 CIPs ready for\
+    \ implementation\n  In Progress: 3 CIPs\n  Proposed: 1 CIP needs review\n\n\U0001F4DD\
+    \ Backlog Status\n  In Progress: 5 tasks\n  Ready: 12 tasks\n\n\U0001F504 Git\
+    \ Status\n  Branch: cip0012-validation-improvements\n  Uncommitted: 2 files modified\n\
+    \  Last commit: \"Add YAML validation for tenets\" (2 weeks ago)\n```\n\n**Developer\
+    \ immediately knows**: What's in flight, what needs attention, where they left\
+    \ off.  \n**Developer decides**: Continue CIP-0012? Switch to ready backlog task?\
+    \ Review proposed CIP? Their call.\n\n### Good: Progressive Disclosure\n\n```bash\n\
+    # Quick overview\n./whats-next --quiet\n\n# Detailed breakdown if needed\n./whats-next\n\
+    \n# Specific component focus\n./whats-next --cip-only\n./whats-next --requirements-only\n\
+    ```\n\n**Developer controls detail level** based on how much they remember.\n\n\
+    ### Good: Clear Next Actions\n\n```bash\n./whats-next\n\n\U0001F4CC Recommended\
+    \ Next Steps:\n  1. Review proposed CIP-0013 (compression improvements)\n  2.\
+    \ Complete in-progress task: 2026-01-08_validation-improvements\n  3. Add YAML\
+    \ frontmatter to 3 files:\n     - cip/cip0012.md\n     - backlog/features/2026-01-05_new-feature.md\n\
+    \     - requirements/req0010_example.md\n```\n\n**Developer has exact next steps**\
+    \ without analysis paralysis.\n\n### Good: Relationship Tracking\n\n```bash\n\
+    # Developer doesn't need to remember which CIPs implement which requirements\n\
+    ./whats-next --requirements-only\n\nREQ-0005 (In Progress): Clear Understanding\
+    \ of Project Status\n  Implemented by: CIP-0009 (whats-next script)\n  Backlog\
+    \ tasks: 2 in progress, 1 completed\n\nREQ-000D (Ready): CIPs as Self-Contained\
+    \ Design Documents\n  Not yet implemented\n  Action: Create CIP to address this\
+    \ requirement\n```\n\n**System shows**: Requirements coverage without manual tracking.\n\
+    \n### Good: AI Assistant Context\n\nWhen an AI assistant starts a session, it\
+    \ runs `./whats-next` to understand:\n- Current branch and uncommitted work\n\
+    - Which CIPs are active\n- Which requirements need attention\n- Priority backlog\
+    \ tasks\n\n**AI can immediately provide relevant assistance** without asking \"\
+    what are you working on?\""
+  counter_examples: "### Bad: Requires Memory\n\n```bash\n# \u274C No automated status\
+    \ view\nls cip/\n# Developer must manually read files to understand status\n```\n\
+    \n**Problem**: Forces developers to reconstruct state manually.\n\n### Bad: Hidden\
+    \ State\n\n```bash\n# \u274C No way to see requirements coverage\ncat requirements/req0005*.md\n\
+    # Developer must manually track which CIPs implement this\n```\n\n**Problem**:\
+    \ Relationships between components are invisible without manual inspection.\n\n\
+    ### Bad: Complex Resumption\n\n```bash\n# \u274C Multi-step process to figure\
+    \ out status\ngit status\ngit log -5\ngrep -r \"status:\" cip/*.md\ngrep -r \"\
+    status:\" backlog/**/*.md\n# ... manual analysis to determine what's next\n```\n\
+    \n**Problem**: Requires sustained focus and multiple commands to understand state.\n\
+    \n### Bad: No Prioritization\n\n```bash\n# \u274C Overwhelming list without context\n\
+    ls backlog/**/*.md\n\n62 files found\n```\n\n**Problem**: No indication of what's\
+    \ ready, what's in progress, or what's priority.\n\n### Bad: Stale Context\n\n\
+    ```bash\n# \u274C Manual STATUS.md that's never updated\ncat STATUS.md\n\nLast\
+    \ updated: 2025-12-01\nCurrent work:\n  - CIP-0008 (but actually closed 3 weeks\
+    \ ago)\n  - REQ-0003 (but new requirements added since then)\n```\n\n**Problem**:\
+    \ Manual tracking gets stale. Automated status stays current."
+  conflicts: "### Effortless Context Restoration vs. User Autonomy\n\n**Tension**:\
+    \ Reducing cognitive load might tempt us to \"just do it for the user\" and automate\
+    \ decisions.\n\n**Resolution**: **Strict separation between information and action**:\n\
+    - Status commands are *read-only* (`./whats-next` shows state, suggests actions)\n\
+    - Action commands are *explicit* (developer types the actual commands)\n- Never\
+    \ conflate \"knowing what to do\" with \"doing it automatically\"\n\nExample:\n\
+    ```bash\n# \u274C Bad: Auto-acts\n./fix-everything     # Too magical, removes\
+    \ control\n\n# \u2705 Good: Informs, user acts\n./whats-next         # Shows what\
+    \ needs doing\n# Developer explicitly runs actions based on recommendations\n\
+    ```\n\n### Effortless Context Restoration vs. Simplicity at All Levels\n\n**Tension**:\
+    \ Status tracking adds complexity (scripts, YAML parsing, cross-references).\n\
+    \n**Resolution**: Accept that **context restoration is core functionality**, not\
+    \ optional feature. The `whats-next` script is worth the maintenance burden because\
+    \ developers will create ad-hoc status scripts if we don't provide a reliable\
+    \ one, leading to inconsistent, unreliable approaches.\n\n**Design principle**:\
+    \ Keep status script fast (<2 seconds) and maintain it as first-class VibeSafe\
+    \ component.\n\n### Effortless Context Restoration vs. Detail/Precision\n\n**Tension**:\
+    \ Summary views might hide important details that developers need.\n\n**Resolution**:\
+    \ Provide **progressive disclosure**:\n- Default: High-level summary (current\
+    \ status, next actions)\n- `--detailed`: Full breakdown with all relationships\n\
+    - Component-specific flags: `--cip-only`, `--requirements-only`, `--backlog-only`"
+  status: Active
+- id: human-authorship
+  title: Human Authorship and Accountability
+  description: "In VibeSafe, humans are the authors of decisions and bear ultimate\
+    \ accountability for outcomes. AI assistants can propose, draft, and automate,\
+    \ but their outputs are never authoritative by default. VibeSafe\u2019s workflows\
+    \ exist to create explicit moments where a human reviews, decides, and takes responsibility\
+    \ for what enters the system. When responsibility is declared in metadata, it\
+    \ must be **single-threaded**: one primary accountable human per artifact."
+  quote: AIs advise; humans decide.
+  examples: "- An AI assistant drafts a CIP, but a human reviews it and marks it **Accepted**\
+    \ before implementation begins\n- Natural breakpoints where the assistant pauses\
+    \ for explicit human go/no-go at high-leverage decision points\n- CIPs and commit\
+    \ messages record the human intent and rationale even when code/text was AI-generated\n\
+    - Backlog tasks always name a human owner responsible for driving the task to\
+    \ completion or explicitly closing it\n- Validation errors are treated as prompts\
+    \ for human judgment, not \u201Cpaperwork\u201D to be bypassed"
+  counter_examples: "- Merging AI-generated changes without a human understanding\
+    \ the intent, risks, and blast radius\n- Treating \u201Cthe AI said so\u201D as\
+    \ sufficient rationale for a design decision\n- Allowing \u201Cteam\u201D, \u201C\
+    AI\u201D, or empty placeholders to stand in for responsibility-bearing ownership\n\
+    - Skipping checkpoints to move faster, thereby accumulating unowned risk"
+  conflicts: '- Can conflict with **simplicity-of-use** by adding friction
+
+    - Resolution: Keep human decision points minimal, predictable, and high-leverage;
+    automate everything else'
+  version: 1.0 (2026-01-10)
+  status: Active
+- id: information-exploration-patterns
+  title: Information Exploration Patterns
+  description: VibeSafe supports different patterns of information exploration, from
+    detailed focus on specific improvements to broader conceptual navigation. This
+    approach parallels how humans naturally navigate information spaces, allowing
+    both fine-grained understanding and big-picture perspective.
+  quote: Navigate from detail to context and back again.
+  examples: '- Backlog items that focus on specific improvements while linking to
+    broader goals
+
+    - CIPs that provide both detailed implementation plans and high-level motivation
+
+    - Documentation that offers both quick-start guides and comprehensive references
+
+    - Tenets that help connect specific decisions to general principles'
+  counter_examples: '- Documentation that only provides low-level details without
+    context
+
+    - Isolated improvements with no connection to broader goals
+
+    - Rigid structures that don''t support different exploration approaches
+
+    - Requiring linear reading without supporting different information needs'
+  conflicts: '- Can conflict with simplicity when supporting multiple exploration
+    patterns adds complexity
+
+    - Resolution: Design core paths for common exploration patterns while enabling
+    less common patterns without cluttering the primary experience'
+  version: 1.0 (2025-05-05)
+  status: Active
+- id: shared-information-landmarks
+  title: Shared Information Landmarks
+  description: VibeSafe creates explicit "information landmarks" in code and documentation
+    that serve as fixed reference points for both humans and AI systems. These landmarks
+    provide a shared conceptual framework that grounds understanding and enables reliable
+    exploration of complex information spaces.
+  quote: Reliable collaboration requires shared reference points.
+  examples: '- CIPs that explicitly outline reasoning behind changes
+
+    - Tenets that define clear guiding principles
+
+    - Directory structures that organize information in intuitive ways
+
+    - Self-documenting code with clear naming conventions'
+  counter_examples: '- Implicit design decisions with no documented rationale
+
+    - Code organization that requires insider knowledge to navigate
+
+    - Inconsistent terminology across different parts of a system
+
+    - Documentation that doesn''t reflect the actual structure'
+  conflicts: '- May conflict with rapid iteration when maintaining landmarks requires
+    additional effort
+
+    - Resolution: Design landmark patterns that minimize maintenance overhead'
+  version: 1.0 (2025-05-05)
+  status: Active
+- id: simplicity-of-use
+  title: Simplicity at All Levels
+  description: We prioritize ease of adoption and daily use over theoretical elegance
+    or technical prowess. VibeSafe should be lightweight in implementation, with minimal
+    dependencies that are commonly available. We favor simplicity both in user experience
+    and in implementation.
+  quote: Simplicity matters everywhere - in usage, code, and dependencies.
+  examples: '- One-line installation scripts that handle different environments automatically
+
+    - Templates that provide clear starting points for new users
+
+    - Consistent naming and behavior patterns across different features
+
+    - Minimal dependencies that are standard across platforms
+
+    - Core functionality with well-defined extension points for others to build upon
+
+    - Clean, maintainable codebase that avoids unnecessary complexity'
+  counter_examples: '- Requiring users to understand internal implementation details
+
+    - Exposing configuration options for everything without good defaults
+
+    - Prioritizing implementation elegance over usability
+
+    - Adding dependencies that are rarely available or difficult to install
+
+    - Feature bloat that makes the system harder to maintain and understand
+
+    - Overly complex implementation that''s difficult to maintain or extend'
+  conflicts: '- Can conflict with "User Autonomy" when simplification limits flexibility
+
+    - Resolution: Layer complexity - simple for basic use, configurable for advanced
+    use'
+  version: 1.2 (2025-05-05)
+  status: Active
+- id: user-autonomy
+  title: User Autonomy Over Prescription
+  description: We provide tools and frameworks that respect users' freedom to make
+    their own architectural and implementation choices. We avoid making decisions
+    that restrict users unnecessarily. When designing solutions, we build flexibility
+    in from the start rather than imposing our preferred approach.
+  quote: We optimize for configurability over our own preferences.
+  examples: '- The gist integration system (CIP-0003) provides multiple implementation
+    options and a flexible architecture
+
+    - The installation system offers both minimal shell scripts and more feature-rich
+    Python implementations
+
+    - Configuration files allow customization of default behaviors'
+  counter_examples: '- Forcing users to adopt a rigid directory structure with no
+    configuration options
+
+    - Hardcoding assumptions about development environments
+
+    - Requiring specific tools or platforms without alternatives'
+  conflicts: '- Can conflict with "Simplicity at the Point of Use" when too many options
+    create complexity
+
+    - Resolution: Provide sensible defaults while allowing configuration'
+  version: 1.0 (2025-05-05)
+  status: Active
+- id: validation-led-development
+  title: Build Verification Before Implementation
+  description: For significant changes, build validation and testing infrastructure
+    before implementing the feature itself. This ensures we can verify conformance
+    to specifications as we build, catch errors early, and provide confidence that
+    the implementation matches the design. This doesn't mean exhaustive testing for
+    trivial changes, but for substantial work (like CIP-0011), build the "gold standard"
+    checker first.
+  quote: Validate the spec, then build to the spec.
+  examples: '- Creating `validate_vibesafe_structure.py` (Phase 0a) before implementing
+    YAML changes (Phase 0)
+
+    - Writing test cases based on CIP acceptance criteria before implementation begins
+
+    - Building schema validators before migrating data formats
+
+    - Creating property-based tests that encode specifications
+
+    - The validation script itself serves as executable specification
+
+    - Test suite that validates backlog/CIP YAML frontmatter structure'
+  counter_examples: '- Building entire feature first, then trying to retrofit tests
+
+    - No way to verify conformance except manual inspection
+
+    - "Testing is optional" mindset
+
+    - Over-testing trivial changes (adding a comment doesn''t need validation infrastructure)
+
+    - Validation so complex it''s harder to maintain than the feature
+
+    - Creating validators that test implementation details instead of specifications'
+  conflicts: '- Can conflict with "Simplicity at All Levels" when validation infrastructure
+    becomes complex
+
+    - Resolution: Apply validation-led approach to significant changes only. Trivial
+    changes don''t need validation infrastructure. Keep validators simple and focused
+    on specs, not implementation details.'
+  version: 1.0 (2026-01-03)
+  status: Active

@@ -18,98 +18,126 @@ except ImportError:
     YAML_AVAILABLE = False
 
 
-def extract_tenet_metadata(file_path):
-    """Extract metadata from a tenet markdown file."""
-    with open(file_path, 'r') as file:
-        content = file.read()
-    
-    tenet_id = re.search(r'## Tenet: (\S+)', content)
-    title = re.search(r'\*\*Title\*\*: (.+?)[\r\n]', content)
-    description = re.search(r'\*\*Description\*\*: (.+?)[\r\n]', content, re.DOTALL)
-    quote = re.search(r'\*\*Quote\*\*: \*"(.+?)"\*', content)
-    version = re.search(r'\*\*Version\*\*: (.+?)[\r\n]', content)
-    
+TENET_STATUSES = ("Active", "Under Review", "Archived")
+
+# Body fields, written either as "**Field**: text" or as a "## Field" section.
+_TENET_FIELDS = (
+    ("description", "Description"),
+    ("quote", "Quote"),
+    ("examples", "Examples"),
+    ("counter_examples", "Counter-examples"),
+    ("conflicts", "Conflicts"),
+)
+
+
+def split_frontmatter(content):
+    """Return (frontmatter dict, body). Works without PyYAML for simple ``key: value`` lines."""
+    if not content.startswith('---'):
+        return {}, content
+    end = re.search(r'^---\s*$', content[3:], re.MULTILINE)
+    if not end:
+        return {}, content
+    raw = content[3:3 + end.start()]
+    body = content[3 + end.end():]
+    if YAML_AVAILABLE:
+        try:
+            data = yaml.safe_load(raw)
+            return (data if isinstance(data, dict) else {}), body
+        except yaml.YAMLError:
+            return {}, body
+    data = {}
+    for line in raw.splitlines():
+        match = re.match(r'^([A-Za-z_]+):\s*(.*?)\s*$', line)
+        if match:
+            data[match.group(1)] = match.group(2).strip('"\'')
+    return data, body
+
+
+def _body_field(body, label):
+    bold = re.search(rf'\*\*{re.escape(label)}\*\*:[ \t]*(.*?)(?=\n\*\*[A-Z][\w-]*\*\*:|\n## |\Z)', body, re.DOTALL)
+    if bold and bold.group(1).strip():
+        return bold.group(1).strip()
+    section = re.search(rf'^## {re.escape(label)}[ \t]*\n(.*?)(?=^## |\Z)', body, re.DOTALL | re.MULTILINE)
+    if section and section.group(1).strip():
+        return section.group(1).strip()
+    return None
+
+
+def parse_tenet(content):
+    """Parse a tenet in either body format; frontmatter ``title``/``status``/``id`` take precedence."""
+    frontmatter, body = split_frontmatter(content)
     metadata = OrderedDict()
+
+    tenet_id = frontmatter.get('id') or (re.search(r'^## Tenet: (\S+)', body, re.MULTILINE) or [None, None])[1]
     if tenet_id:
-        metadata['id'] = tenet_id.group(1).strip()
+        metadata['id'] = str(tenet_id).strip()
+
+    title = frontmatter.get('title')
+    if not title:
+        bold = re.search(r'\*\*Title\*\*:[ \t]*(.+)', body)
+        heading = re.search(r'^# Project Tenet:[ \t]*(.+)', body, re.MULTILINE)
+        title = (bold or heading).group(1) if (bold or heading) else None
     if title:
-        metadata['title'] = title.group(1).strip()
-    if description:
-        metadata['description'] = description.group(1).strip()
-    if quote:
-        metadata['quote'] = quote.group(1).strip()
+        metadata['title'] = str(title).strip()
+
+    for key, label in _TENET_FIELDS:
+        value = _body_field(body, label)
+        if value is not None:
+            metadata[key] = value
+    if 'quote' in metadata:
+        quoted = re.match(r'^\*?"(.+?)"\*?$', metadata['quote'], re.DOTALL)
+        if quoted:
+            metadata['quote'] = quoted.group(1).strip()
+
+    version = re.search(r'\*\*Version\*\*:[ \t]*(.+)', body)
     if version:
         metadata['version'] = version.group(1).strip()
-    
+
+    metadata['status'] = str(frontmatter.get('status') or 'Active').strip()
     return metadata
 
 
+def is_archived(metadata):
+    return metadata.get('status', '').lower() == 'archived'
+
+
+def extract_tenet_metadata(file_path):
+    """Extract metadata from a tenet markdown file."""
+    with open(file_path, 'r', encoding='utf-8') as file:
+        return parse_tenet(file.read())
+
+
 def combine_tenets(directory, output_md, output_yaml):
-    """Combine individual tenet files into a single markdown and YAML file."""
-    files = glob.glob(os.path.join(directory, '*.md'))
-    files.sort()  # Sort files alphabetically
-    
+    """Combine individual tenet files into a single markdown and YAML file, leaving out Archived tenets."""
+    files = sorted(f for f in glob.glob(os.path.join(directory, '*.md')) if os.path.basename(f) not in NOT_TENETS)
+
     tenets = []
+    tenets_yaml = []
     for file_path in files:
-        with open(file_path, 'r') as file:
+        with open(file_path, 'r', encoding='utf-8') as file:
             content = file.read()
+        metadata = parse_tenet(content)
+        if is_archived(metadata):
+            continue
         tenets.append(content)
-        
-        # Extract metadata for YAML
-        metadata = extract_tenet_metadata(file_path)
-        if metadata:
-            tenets_yaml.append(metadata)
-    
-    # Write combined Markdown
-    with open(output_md, 'w') as file:
+        tenets_yaml.append(dict(metadata))
+
+    with open(output_md, 'w', encoding='utf-8') as file:
         file.write(f"# {os.path.basename(directory).capitalize()} Tenets\n\n")
         file.write(f"*Generated on {datetime.now().strftime('%Y-%m-%d')}*\n\n")
         file.write("This document combines all individual tenet files from the project.\n\n")
         file.write("\n\n".join(tenets))
-    
-    # Write YAML representation (if yaml is available)
+
     if YAML_AVAILABLE:
-        with open(output_yaml, 'w') as file:
-            yaml.dump({'tenets': tenets_yaml}, file, default_flow_style=False)
+        with open(output_yaml, 'w', encoding='utf-8') as file:
+            yaml.dump({'tenets': tenets_yaml}, file, default_flow_style=False, sort_keys=False)
     else:
         print("Warning: PyYAML not available, skipping YAML output")
 
 
 def extract_tenet_metadata_for_cursor_rules(content):
     """Extract metadata from tenet content for cursor rule generation."""
-    metadata = {}
-    
-    # Extract title
-    title_match = re.search(r'\*\*Title\*\*:\s*(.+)', content)
-    if title_match:
-        metadata['title'] = title_match.group(1).strip()
-    
-    # Extract description
-    desc_match = re.search(r'\*\*Description\*\*:\s*(.+)', content)
-    if desc_match:
-        metadata['description'] = desc_match.group(1).strip()
-    
-    # Extract quote
-    quote_match = re.search(r'\*\*Quote\*\*:\s*\*"([^"]+)"\*', content)
-    if quote_match:
-        metadata['quote'] = quote_match.group(1).strip()
-    
-    # Extract examples
-    examples_match = re.search(r'\*\*Examples\*\*:(.*?)(?=\*\*|$)', content, re.DOTALL)
-    if examples_match:
-        metadata['examples'] = examples_match.group(1).strip()
-    
-    # Extract counter-examples
-    counter_match = re.search(r'\*\*Counter-examples\*\*:(.*?)(?=\*\*|$)', content, re.DOTALL)
-    if counter_match:
-        metadata['counter_examples'] = counter_match.group(1).strip()
-    
-    # Extract conflicts
-    conflicts_match = re.search(r'\*\*Conflicts\*\*:(.*?)(?=\*\*|$)', content, re.DOTALL)
-    if conflicts_match:
-        metadata['conflicts'] = conflicts_match.group(1).strip()
-    
-    return metadata
+    return parse_tenet(content)
 
 
 def generate_cursor_rule_content(tenet_metadata):
@@ -156,32 +184,29 @@ def generate_cursor_rules_from_tenets(tenets_directory, output_directory):
     output_dir.mkdir(parents=True, exist_ok=True)
     
     # Find all tenet files recursively
-    for tenet_file in tenets_dir.rglob("*.md"):
+    for tenet_file in sorted(tenets_dir.rglob("*.md")):
         if tenet_file.name in NOT_TENETS:
             continue
-            
-        # Extract tenet ID from filename or content
-        tenet_id = tenet_file.stem
-        
-        # Read tenet content
-        with open(tenet_file, 'r') as f:
-            content = f.read()
-        
-        # Extract metadata
-        metadata = extract_tenet_metadata_for_cursor_rules(content)
-        
-        # Generate cursor rule content
-        rule_content = generate_cursor_rule_content(metadata)
-        
-        # Write cursor rule file
-        rule_file = output_dir / f"project_tenet_{tenet_id}.mdc"
-        
-        # Only write if file doesn't exist (preserve existing rules)
-        if not rule_file.exists():
-            with open(rule_file, 'w') as f:
-                f.write(rule_content)
-            print(f"Generated cursor rule: {rule_file}")
 
+        tenet_id = tenet_file.stem
+        rule_file = output_dir / f"project_tenet_{tenet_id}.mdc"
+        with open(tenet_file, 'r', encoding='utf-8') as f:
+            metadata = parse_tenet(f.read())
+
+        # Archived tenets no longer guide agents, so their generated rule goes too.
+        if is_archived(metadata):
+            if rule_file.exists():
+                rule_file.unlink()
+                print(f"Removed rule for archived tenet: {rule_file}")
+            continue
+
+        # project_tenet_*.mdc files are generated (and gitignored), so refresh them when the tenet changes.
+        rule_content = generate_cursor_rule_content(metadata)
+        if rule_file.exists() and rule_file.read_text(encoding='utf-8') == rule_content:
+            continue
+        with open(rule_file, 'w', encoding='utf-8') as f:
+            f.write(rule_content)
+        print(f"Generated cursor rule: {rule_file}")
 
 if __name__ == "__main__":
     import argparse
@@ -224,9 +249,6 @@ if __name__ == "__main__":
         generate_cursor_rules_from_tenets(args.tenets_dir, args.output_dir)
     else:
         # Original behavior - combine VibeSafe tenets
-        tenets_yaml = []
-        
-        # Combine VibeSafe tenets
         combine_tenets(
             'vibesafe',
             'vibesafe-tenets.md',

@@ -40,6 +40,8 @@ The script supports several command line options:
 - `--no-color`: Disable colored output
 - `--cip-only`: Only show CIP information
 - `--backlog-only`: Only show backlog information
+- `--requirements-only`: Only show requirement coverage
+- `--tenets-only`: Only show tenet health
 - `--quiet`: Suppress all output except next steps
 - `--no-github`: Skip GitHub enrichment (no `gh` calls)
 
@@ -61,8 +63,10 @@ The script provides a comprehensive overview of:
 2. **CIP Status**: All CIPs categorized by status (proposed, accepted, implemented, closed)
 3. **CoE Status**: Open/Analysed/Closed Correction of Error documents (CIP-0016), when `coe/` exists
 4. **Backlog Status**: Backlog items with priority and status information
-5. **Recommended Next Steps**: Prioritized actions based on the project's current state
-6. **Files Needing YAML Frontmatter**: Specific files missing required metadata
+5. **Tenet Health**: Tenets by status, overdue reviews, declared conflicts, tenets no requirement cites
+6. **Requirement Coverage**: Requirements by status, the oldest unaddressed one, Ready requirements with no CIP
+7. **Recommended Next Steps**: Prioritized actions based on the project's current state
+8. **Files Needing YAML Frontmatter**: Specific files missing required metadata
 
 ## For LLMs: How to Use This Information
 

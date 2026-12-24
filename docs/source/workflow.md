@@ -2,6 +2,68 @@
 
 This document describes VibeSafe's development processes and how different components work together.
 
+## Process: Component Statuses
+
+**Implemented in:** [CIP-0011](../../cip/cip0011.md) - Simplify VibeSafe Component Management
+
+### Overview
+
+Each VibeSafe component answers one question, links only to the level above it, and carries a `status` in its YAML frontmatter:
+
+- **Tenets** say WHY: the principles that guide decisions.
+- **Requirements** say WHAT should be true, without saying how. A requirement lists the tenets that inform it in `related_tenets`.
+- **CIPs** say HOW a requirement will be met. A CIP lists the requirements it implements in `related_requirements`.
+- **Backlog tasks** are the DO: specific work that carries out a CIP. A task lists its CIP in `related_cips`.
+- **CoEs** (Corrections of Error) sit outside the hierarchy. They examine a failure in it and spawn corrective tenets, requirements, CIPs or tasks.
+
+Links point upwards only; tools such as `whats-next` work out the reverse direction ("which CIPs implement this requirement?") by querying.
+
+```mermaid
+flowchart LR
+    T["Tenet (WHY)<br/>Active · Under Review · Archived"]
+    R["Requirement (WHAT)<br/>Proposed · Ready · In Progress ·<br/>Implemented · Validated"]
+    C["CIP (HOW)<br/>Proposed · Accepted · In Progress ·<br/>Implemented · Closed"]
+    B["Backlog task (DO)<br/>Proposed · Ready · In Progress ·<br/>Completed"]
+    E["CoE<br/>Open · Analysed · Closed"]
+    R -- related_tenets --> T
+    C -- related_requirements --> R
+    B -- related_cips --> C
+    E -. spawns .-> T & R & C & B
+```
+
+Requirements can also be Deferred or Rejected, CIPs Rejected or Deferred, and backlog tasks Abandoned. The structure validator rejects any other status value.
+
+### Statuses and what `whats-next` suggests
+
+| Component | Workflow | What `./whats-next` suggests |
+|---|---|---|
+| Tenet | Active → Under Review → Active or Archived | Review a tenet once `last_reviewed` plus `review_frequency` has passed; conclude an Under Review tenet. Archived tenets get no agent rule. |
+| Requirement | Proposed → Ready → In Progress → Implemented → Validated | Write a CIP for a Ready requirement that no CIP lists; refine, defer or reject a Proposed or Ready requirement that no CIP lists after 90 days. |
+| CIP | Proposed → Accepted → In Progress → Implemented → Closed | Review the first Proposed CIP (accept it, or is it really a requirement?); break an Accepted CIP into backlog tasks; continue an In Progress CIP; verify an Implemented CIP and consider closing it; compress a Closed CIP whose `compressed` is false. |
+| Backlog task | Proposed → Ready → In Progress → Completed | Continue the first In Progress task; address up to two High priority tasks. Completed and Abandoned tasks are not listed. |
+| CoE | Open → Analysed → Closed | Create follow-up outputs for an Open CoE (shown first); close an Analysed CoE once its follow-ups are done. |
+
+### Keeping statuses in step
+
+Statuses move together, but by human decision rather than automatically:
+
+| Requirement | CIP | Backlog tasks |
+|---|---|---|
+| Proposed or Ready | Proposed | none yet |
+| In Progress | Accepted or In Progress | created when the CIP is Accepted, then In Progress |
+| Implemented | Implemented | Completed |
+| Validated | Closed | Completed |
+
+A CIP moves to Implemented when its tasks are complete and tests pass, and to Closed once a human has verified the result. Each transition is a natural pause for human review (see [CIP README](../../cip/README.md) and the CIP agent prompt).
+
+**See also:**
+- [Requirements README](../../requirements/README.md) - WHAT vs HOW vs DO, with a decision guide
+- [YAML Frontmatter Schema](yaml_frontmatter_schema.md) - Fields and allowed values for every component
+- [What's Next Script](whats_next_script.md) - Tenet health, requirement coverage and next steps
+- [Tenet README](../../tenets/README.md#reviewing-tenets) - Reviewing tenets
+
+---
+
 ## Process: Tenet Creation and Evolution
 
 **Implemented in:** [CIP-0007](../../cip/cip0007.md) - Documentation and Implementation as a Unified Whole
@@ -162,9 +224,11 @@ Through development, an emergent pattern was recognized: leaving explicit traces
 
 **Implemented in:** [CIP-0009](../../cip/cip0009.md) - Requirements Conversation Framework
 
+**Superseded by:** [CIP-0011](../../cip/cip0011.md). The `ai-requirements/` framework described here is deprecated in favour of the flat `requirements/` directory; its patterns live on as optional [thinking patterns](patterns/README.md). See [Migrating from `ai-requirements/`](#migrating-from-ai-requirements) below.
+
 ### Overview
 
-VibeSafe provides a structured framework for AI-assisted requirements gathering through conversation patterns and stage-specific prompts. Located in `templates/ai-requirements/`, this framework helps teams articulate and refine requirements through guided conversations with AI assistants.
+VibeSafe provided a structured framework for AI-assisted requirements gathering through conversation patterns and stage-specific prompts. Located in `templates/ai-requirements/`, this framework helped teams articulate and refine requirements through guided conversations with AI assistants.
 
 ### Four Stages
 
@@ -191,8 +255,19 @@ VibeSafe provides a structured framework for AI-assisted requirements gathering 
 - [AI-Requirements Framework](../../templates/ai-requirements/README.md) - Full framework documentation
 - [CIP-0009 details](../../cip/cip0009.md) - Implementation history and rationale
 
+### Migrating from `ai-requirements/`
+
+Projects installed before CIP-0011 may have an `ai-requirements/` directory. Reinstalling VibeSafe creates `requirements/` alongside it and leaves `ai-requirements/` untouched, so migration is manual and can happen when convenient:
+
+1. **Find your own requirements.** Ignore the framework's files (prompts, patterns, integrations, examples, guidance); keep the documents that state what your project needs.
+2. **Create one file per requirement** as `requirements/reqXXXX_short-name.md` (four hex digits), starting from `templates/requirements/requirement_template.md`. Fill in the frontmatter: `id`, `title`, `status`, `priority`, `created`, `last_updated`.
+3. **Keep the requirement to WHAT.** Move any implementation detail into a CIP; the decision guide in `requirements/README.md` helps.
+4. **Link upwards only.** Add `related_tenets` for the principles that inform each requirement, and drop any `related_cips` or `related_backlog` fields. Instead, add the requirement's id to `related_requirements` in the CIPs that implement it.
+5. **Validate** with `./scripts/validate_vibesafe_structure.py`, then run `./whats-next` to see requirement coverage, including Ready requirements that no CIP yet implements.
+6. **Remove `ai-requirements/`** once nothing references it. The goal decomposition and stakeholder identification patterns remain available as [thinking patterns](patterns/README.md).
+
 ---
 
-*Last updated: 2026-01-09*
+*Last updated: 2026-12-24*
 *This file is part of the VibeSafe formal documentation system.*
 

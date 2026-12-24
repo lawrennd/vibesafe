@@ -22,21 +22,21 @@ The new `requirements/` directory provides:
 - **Simple YAML frontmatter**: Consistent metadata without complex structure
 - **Clear WHAT vs HOW distinction**: Requirements focus on outcomes, not implementation
 - **Bottom-up linking**: Requirements link to tenets (WHY), CIPs link to requirements (HOW)
-- **Optional patterns**: Moved to `docs/patterns/` as VibeSafe-level guidance, not required structure
+- **Optional patterns**: Moved to `docs/source/patterns/` as VibeSafe-level guidance, not required structure
 
 ## Migration Path
 
-If you have an existing project using ai-requirements:
+See the migration guide in [`docs/source/workflow.md`](../docs/source/workflow.md#migrating-from-ai-requirements). In short:
 
 1. **Identify your actual requirements**: Files you created (not framework files)
-2. **Convert to new format**: Use `templates/requirements/requirement_template.md`
-3. **Update YAML frontmatter**: Remove `related_cips`, `related_backlog` (bottom-up pattern)
+2. **Convert to new format**: one `requirements/reqXXXX_short-name.md` per requirement, from `templates/requirements/requirement_template.md`
+3. **Update YAML frontmatter**: Remove `related_cips`, `related_backlog` (bottom-up pattern); list the requirement in the implementing CIPs' `related_requirements` instead
 4. **Add `related_tenets`**: Link requirements to the principles that inform them
-5. **Run validation**: `./scripts/validate_vibesafe_structure.py`
+5. **Run validation**: `./scripts/validate_vibesafe_structure.py`, then `./whats-next` for requirement coverage
 
 ## What to Keep?
 
-The patterns (goal-decomposition, stakeholder-identification, constraint-mapping) are still valuable as thinking tools. They've been moved to `docs/patterns/` as optional VibeSafe guidance.
+The patterns (goal-decomposition, stakeholder-identification, constraint-mapping) are still valuable as thinking tools. They've been moved to `docs/source/patterns/` as optional VibeSafe guidance.
 
 ## References
 

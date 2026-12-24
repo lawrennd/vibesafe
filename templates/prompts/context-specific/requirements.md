@@ -149,13 +149,13 @@ related_requirements: ["0001", "0007"]
 
 ## Need Help Writing Requirements?
 
-VibeSafe provides thinking tools in `docs/patterns/` (optional reference):
+VibeSafe provides thinking tools in its own documentation, under [`docs/source/patterns/`](https://github.com/lawrennd/vibesafe/tree/main/docs/source/patterns) in the VibeSafe repository (optional reference; they are not installed into your project):
 - **Goal Decomposition**: Breaking high-level goals into requirements
 - **Stakeholder Identification**: Identifying who benefits from requirements
 
 These are VibeSafe guidance documents, not required user project structure. Consult them when stuck.
 
-See `docs/patterns/README.md` for full pattern catalog and usage guidance.
+See the [pattern catalog](https://github.com/lawrennd/vibesafe/tree/main/docs/source/patterns/README.md) for usage guidance.
 
 ## VibeSafe File Classification
 

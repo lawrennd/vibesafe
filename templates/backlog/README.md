@@ -1,8 +1,10 @@
-# Lynguine Project Backlog
+# Project Backlog
 
 ## Overview
 
 This directory contains the project backlog - tasks and improvements that are planned but not yet implemented. The backlog is organized into different categories to help prioritize and track work items.
+
+Backlog tasks are the DO level: specific work that carries out a CIP (HOW), which in turn meets requirements (WHAT). A task links to its CIP in `related_cips`; create tasks for a CIP once it is Accepted. See the WHAT vs HOW vs DO guide in `requirements/README.md`.
 
 ## Structure
 

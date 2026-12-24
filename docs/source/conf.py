@@ -23,6 +23,7 @@ extensions = [
     'sphinx_autodoc_typehints',
     'myst_parser',
     'sphinx_copybutton',
+    'sphinxcontrib.mermaid',
 ]
 
 templates_path = ['_templates']
@@ -58,6 +59,9 @@ myst_enable_extensions = [
     'substitution',
     'tasklist',
 ]
+
+# Plain ```mermaid fences keep rendering on GitHub; Sphinx renders them as diagrams.
+myst_fence_as_directive = ['mermaid']
 
 # Docs intentionally link to repo artifacts (cip/, requirements/, tenets/) that are
 # outside docs/source and are not Sphinx documents. Treat those as ordinary links.

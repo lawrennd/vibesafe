@@ -522,7 +522,7 @@ def test_cmd_args_requirements_only():
             no_color=False, 
             cip_only=False, 
             backlog_only=False, 
-            requirements_only=True,
+            requirements_only=True, tenets_only=False,
             quiet=False,
             compression_check=False,  # Don't trigger compression check early return
             show_doc_spec=False,  # Avoid truthy auto-created Mock attributes
@@ -575,7 +575,7 @@ def test_cmd_args_show_doc_spec_missing():
             no_color=True,
             cip_only=False,
             backlog_only=False,
-            requirements_only=False,
+            requirements_only=False, tenets_only=False,
             quiet=False,
             compression_check=False,
             show_doc_spec=True,
@@ -616,7 +616,7 @@ def test_cmd_args_show_doc_spec_present_and_shows_targets_and_files():
             no_color=True,
             cip_only=False,
             backlog_only=False,
-            requirements_only=False,
+            requirements_only=False, tenets_only=False,
             quiet=False,
             compression_check=False,
             show_doc_spec=True,
@@ -648,7 +648,7 @@ def test_main_runs_update_scripts_when_enabled():
             no_color=True,
             cip_only=True,  # avoid scanning cips/backlog (IO)
             backlog_only=False,
-            requirements_only=False,
+            requirements_only=False, tenets_only=False,
             quiet=False,
             compression_check=False,
             show_doc_spec=False,
@@ -687,7 +687,7 @@ def test_main_displays_in_progress_rejected_deferred_cips():
 
         mock_args.return_value = mock.Mock(
             no_git=True, no_color=True, cip_only=True, backlog_only=False,
-            requirements_only=False, quiet=False, compression_check=False,
+            requirements_only=False, tenets_only=False, quiet=False, compression_check=False,
             show_doc_spec=False, no_update=True, skip_validation=True,
         )
 
@@ -725,7 +725,7 @@ def test_cmd_args_compression_check_no_candidates():
             no_color=True,
             cip_only=False,
             backlog_only=False,
-            requirements_only=False,
+            requirements_only=False, tenets_only=False,
             quiet=False,
             compression_check=True,
             show_doc_spec=False,
@@ -766,7 +766,7 @@ def test_cmd_args_compression_check_with_candidates():
             no_color=True,
             cip_only=False,
             backlog_only=False,
-            requirements_only=False,
+            requirements_only=False, tenets_only=False,
             quiet=False,
             compression_check=True,
             show_doc_spec=False,
@@ -2901,7 +2901,7 @@ def test_main_displays_cip_branch():
          mock.patch('builtins.print') as mock_print:
         mock_args.return_value = mock.Mock(
             no_git=True, no_color=True, cip_only=True, backlog_only=False,
-            requirements_only=False, quiet=False, compression_check=False,
+            requirements_only=False, tenets_only=False, quiet=False, compression_check=False,
             show_doc_spec=False, no_update=True, skip_validation=True,
         )
         from scripts.whats_next import main  # pyright: ignore[reportMissingImports]
@@ -3026,7 +3026,7 @@ def test_main_annotates_cip_branches_unless_no_git():
              mock.patch('builtins.print'):
             mock_args.return_value = mock.Mock(
                 no_git=no_git, no_color=True, cip_only=True, backlog_only=False,
-                requirements_only=False, quiet=False, compression_check=False,
+                requirements_only=False, tenets_only=False, quiet=False, compression_check=False,
                 show_doc_spec=False, no_update=True, skip_validation=True,
             )
             from scripts.whats_next import main  # pyright: ignore[reportMissingImports]

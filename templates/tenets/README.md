@@ -98,8 +98,46 @@ Tenets should evolve as the project grows and learns:
 1. Update the version number when changing a tenet
 2. Document the rationale for significant changes
 3. Consider backward compatibility with existing references
-4. Periodically review tenets for relevance and clarity
+4. Periodically review tenets for relevance and clarity (see [Reviewing Tenets](#reviewing-tenets))
 5. Maintain the small, focused set - when adding a new tenet, consider if an existing one can be removed
+
+## Reviewing Tenets
+
+Tenets drift: the project changes, and a principle that once guided every decision can become a slogan nobody follows. A short, regular review keeps them honest. The review is a human judgement for the tenet's owner; tooling only says when one is due.
+
+### Lifecycle
+
+Each tenet's frontmatter `status` is one of:
+
+| Status | Meaning | Agent rules |
+|--------|---------|-------------|
+| **Active** | Guides current decisions | Generated |
+| **Under Review** | Questioned; still applies until the review concludes | Generated |
+| **Archived** | No longer guides decisions; kept for history | Not generated, and any existing rule is removed |
+
+### When to Review
+
+- **On schedule**: when `last_reviewed` plus `review_frequency` (Annual, Semi-annual, Quarterly or Monthly) has passed. The structure validator, and so `whats-next`, warns when a review is overdue.
+- **On deviation**: when a decision knowingly goes against a tenet.
+- **On conflict**: when two tenets pull in opposite directions in a real decision.
+
+### Review Checklist (10-15 minutes per tenet)
+
+1. **Still true?** Does the description match how the project actually decides? Look at recent CIPs and requirements.
+2. **Still used?** Do requirements cite it in `related_tenets`, and do CIPs mention it in their motivation? An unused tenet may be obvious, or obsolete.
+3. **Deviations?** For each recent decision that went against it: was the deviation justified (the tenet needs updating) or a mistake (recommit to the tenet)?
+4. **Conflicts?** Are the `conflicts_with` entries current, declared on both tenets, and does the Conflicts section give a resolution for each?
+5. **Examples current?** Replace examples and counter-examples that no longer reflect the project.
+6. **Still one of the few?** If the set has grown past about nine, can this tenet merge with another or be archived?
+
+### Recording the Outcome
+
+- **Confirmed**: update `last_reviewed` to today.
+- **Changed**: edit the content, update `last_reviewed`, and say why in the commit message. Check requirements that cite the tenet still make sense.
+- **In doubt**: set `status: "Under Review"` and record the question; resolve it at the next review.
+- **Retired**: set `status: "Archived"`. Requirements that cite it in `related_tenets` should be re-pointed or justified.
+
+Re-run the installer (or `python tenets/combine_tenets.py --generate-prompts`) afterwards so the generated agent rules match.
 
 ## Example Tenet Usage
 

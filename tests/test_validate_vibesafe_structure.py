@@ -1806,6 +1806,41 @@ class TestCipBranchField(unittest.TestCase):
             self.assertFalse(result.has_errors())
 
 
+class TestCipCompressedField(unittest.TestCase):
+    """CIP-0011 Phase 5: closed CIPs record whether they were compressed (CIP-0013)."""
+
+    def _compressed_warnings(self, status, compressed_line=""):
+        text = _cip_text("0001", status).replace('author:', f'{compressed_line}author:', 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cip0001.md"
+            path.write_text(text, encoding="utf-8")
+            result = ValidationResult()
+            validate_yaml_frontmatter('cip', str(path), result)
+            self.assertFalse(result.has_errors(), result.errors)
+            return [m for m, _p in result.warnings if "compressed" in m]
+
+    def test_compressed_is_optional_cip_field(self):
+        self.assertIn('compressed', COMPONENT_SPECS['cip']['optional_fields'])
+
+    def test_closed_without_compressed_warns(self):
+        warnings = self._compressed_warnings("Closed")
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("compressed: false", warnings[0])
+
+    def test_closed_with_boolean_compressed_is_silent(self):
+        self.assertEqual(self._compressed_warnings("Closed", "compressed: true\n"), [])
+        self.assertEqual(self._compressed_warnings("Closed", "compressed: false  # pending\n"), [])
+
+    def test_non_boolean_compressed_warns_on_any_status(self):
+        for status in ("Closed", "Proposed"):
+            warnings = self._compressed_warnings(status, 'compressed: "yes"\n')
+            self.assertEqual(len(warnings), 1, status)
+            self.assertIn("true or false", warnings[0])
+
+    def test_open_cip_without_compressed_is_silent(self):
+        self.assertEqual(self._compressed_warnings("In Progress"), [])
+
+
 class TestCipBacklogCoverageBranchAware(unittest.TestCase):
     """CIP-001C Phase 1: coverage follows the declared work branch."""
 

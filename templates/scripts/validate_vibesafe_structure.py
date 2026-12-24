@@ -20,7 +20,7 @@ import sys
 import re
 import argparse
 from pathlib import Path
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Optional, List, Dict, Any, Tuple
 
 try:
@@ -556,6 +556,7 @@ COMPONENT_SPECS = {
             'related_requirements', 'related_cips', 'blocked_by', 'superseded_by', 'tags',
             'github_issues', 'github_issue', 'github_prs', 'github_discussions',  # CIP-001A
             'branch',  # CIP-001C
+            'compressed',  # CIP-0013
         ],
         'allowed_status': ['Proposed', 'Accepted', 'In Progress', 'Implemented', 'Closed', 'Rejected', 'Deferred'],
         'links_to': ['related_requirements'],  # Bottom-up: CIPs → requirements
@@ -1011,11 +1012,29 @@ def validate_yaml_frontmatter(component_type, file_path, result, auto_fix=False,
 
     if component_type == 'cip':
         validate_cip_branch(frontmatter, file_path, result)
+        validate_cip_compressed(frontmatter, file_path, result)
     
     return frontmatter
 
 
 ACTIVE_CIP_STATUSES = ("Accepted", "In Progress")
+
+
+def validate_cip_compressed(frontmatter, file_path, result):
+    """Warn when ``compressed`` (CIP-0013) is not a boolean, or a Closed CIP does not record it."""
+    cip_id = frontmatter.get('id', Path(file_path).stem)
+    if 'compressed' in frontmatter:
+        if not isinstance(frontmatter['compressed'], bool):
+            result.add_warning(
+                f"CIP {cip_id} has compressed: {frontmatter['compressed']!r}; it should be true or false",
+                file_path,
+            )
+    elif str(frontmatter.get('status', '')).strip() == 'Closed':
+        result.add_warning(
+            f"Closed CIP {cip_id} has no compressed field; add compressed: false, then set it to true once "
+            f"its outcomes are in the formal documentation (see docs/source/compression-guide.md)",
+            file_path,
+        )
 
 
 def validate_cip_branch(frontmatter, file_path, result):
@@ -1232,6 +1251,114 @@ def print_results(result, strict=False, dry_run=False):
     print()
 
 
+# CIP-0011 Phase 3: tenet lifecycle checks.
+TENET_REVIEW_DAYS = {
+    'annual': 365,
+    'annually': 365,
+    'yearly': 365,
+    'semi-annual': 182,
+    'semiannual': 182,
+    'biannual': 182,
+    'quarterly': 91,
+    'monthly': 30,
+}
+
+
+def _as_date(value) -> Optional[date]:
+    if hasattr(value, 'year') and hasattr(value, 'month'):
+        return value
+    try:
+        return datetime.strptime(str(value).strip(), '%Y-%m-%d').date()
+    except ValueError:
+        return None
+
+
+def tenet_review_due(frontmatter: Dict[str, Any]) -> Optional[date]:
+    """Date a tenet is next due for review (``last_reviewed`` + ``review_frequency``), or None if unknown."""
+    last = _as_date(frontmatter.get('last_reviewed')) if frontmatter.get('last_reviewed') else None
+    days = TENET_REVIEW_DAYS.get(str(frontmatter.get('review_frequency', '')).strip().lower())
+    if last is None or days is None:
+        return None
+    return last + timedelta(days=days)
+
+
+def tenet_records(root_dir: str) -> Dict[str, Tuple[str, Dict[str, Any]]]:
+    """Map tenet id (frontmatter ``id`` or file stem) to (path, frontmatter)."""
+    records = {}
+    for path in find_component_files(root_dir, 'tenet'):
+        frontmatter = extract_frontmatter(path) or {}
+        tenet_id = str(frontmatter.get('id') or Path(path).stem)
+        records[tenet_id] = (path, frontmatter)
+    return records
+
+
+def _is_archived(frontmatter: Dict[str, Any]) -> bool:
+    return str(frontmatter.get('status', '')).strip().lower() == 'archived'
+
+
+def _conflicts_of(frontmatter: Dict[str, Any]) -> List[str]:
+    value = frontmatter.get('conflicts_with') or []
+    if not isinstance(value, list):
+        value = [value]
+    return [str(item).strip() for item in value if str(item).strip()]
+
+
+def check_tenet_reviews(root_dir: str, result, today=None) -> None:
+    """Warn when an Active or Under Review tenet is past its review date, or its frequency is unknown."""
+    today = today or datetime.now().date()
+    for tenet_id, (path, frontmatter) in sorted(tenet_records(root_dir).items()):
+        if _is_archived(frontmatter) or not frontmatter.get('review_frequency'):
+            continue
+        frequency = str(frontmatter['review_frequency']).strip()
+        if frequency.lower() not in TENET_REVIEW_DAYS:
+            result.add_warning(
+                f"Tenet '{tenet_id}' has review_frequency '{frequency}'; expected one of "
+                f"Annual, Semi-annual, Quarterly, Monthly",
+                path,
+            )
+            continue
+        due = tenet_review_due(frontmatter)
+        if due and due < today:
+            result.add_warning(
+                f"Tenet '{tenet_id}' review overdue: last reviewed {frontmatter.get('last_reviewed')}, "
+                f"{frequency} reviews were due {due.isoformat()}. Review it, then update last_reviewed "
+                f"(or set status to Under Review / Archived)",
+                path,
+            )
+
+
+def tenet_conflict_pairs(root_dir: str) -> List[Tuple[str, str]]:
+    """Declared ``conflicts_with`` pairs between non-archived tenets, each listed once in sorted order."""
+    records = {tid: fm for tid, (_, fm) in tenet_records(root_dir).items() if not _is_archived(fm)}
+    pairs = set()
+    for tenet_id, frontmatter in records.items():
+        for other in _conflicts_of(frontmatter):
+            if other in records and other != tenet_id:
+                pairs.add(tuple(sorted((tenet_id, other))))
+    return sorted(pairs)
+
+
+def check_tenet_conflicts(root_dir: str, result) -> None:
+    """Warn on ``conflicts_with`` entries that name missing or archived tenets, or are not reciprocated."""
+    records = tenet_records(root_dir)
+    for tenet_id, (path, frontmatter) in sorted(records.items()):
+        if _is_archived(frontmatter):
+            continue
+        for other in _conflicts_of(frontmatter):
+            if other not in records:
+                result.add_warning(
+                    f"Tenet '{tenet_id}' conflicts_with '{other}' which doesn't exist", path)
+            elif _is_archived(records[other][1]):
+                result.add_warning(
+                    f"Tenet '{tenet_id}' conflicts_with '{other}', which is Archived; remove the entry", path)
+            elif tenet_id not in _conflicts_of(records[other][1]):
+                result.add_warning(
+                    f"Tenet '{tenet_id}' conflicts_with '{other}', but '{other}' does not list '{tenet_id}'; "
+                    f"declare the conflict on both tenets so each records its resolution",
+                    path,
+                )
+
+
 def check_system_file_drift(root_dir, result):
     """
     Check for drift between runtime files and templates/
@@ -1435,6 +1562,11 @@ Examples:
 
     # Step 7: Check CIP number collisions against already-fetched remote default branch (CIP-001C)
     check_cip_number_collisions(root_dir, result)
+
+    # Step 8: Tenet review dates and declared conflicts (CIP-0011 Phase 3)
+    if 'tenet' in components_to_validate:
+        check_tenet_reviews(root_dir, result)
+        check_tenet_conflicts(root_dir, result)
     
     # Print results
     print_results(result, strict=args.strict, dry_run=dry_run)
