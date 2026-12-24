@@ -8,7 +8,7 @@ The script provides a comprehensive overview of:
 - Git repository status
 - CIP (Change Implementation Proposal) status
 - Backlog item status
-- Requirements status
+- Tenet health and requirement coverage
 
 The script accepts status values in multiple formats for backlog items:
 - Lowercase with underscores: "proposed", "in_progress", "completed"
@@ -17,7 +17,7 @@ The script accepts status values in multiple formats for backlog items:
 All formats are normalized internally to lowercase with underscores.
 
 Usage:
-    python whats_next.py [--no-git] [--no-color] [--cip-only] [--backlog-only] [--requirements-only] [--compression-check]
+    python whats_next.py [--no-git] [--no-color] [--cip-only] [--backlog-only] [--requirements-only] [--tenets-only] [--compression-check]
 
 Options:
     --no-git              Skip Git status information
@@ -25,6 +25,7 @@ Options:
     --cip-only            Show only CIP status
     --backlog-only        Show only backlog status
     --requirements-only   Show only requirements status
+    --tenets-only         Show only tenet health
     --compression-check   Show compression candidates (closed CIPs needing documentation)
 
 Returns:
@@ -1653,6 +1654,203 @@ def check_tenet_status(review_period_days: int = 180) -> Dict[str, Any]:
     }
 
 
+TENET_STATUS_NAMES = {'active': 'Active', 'under review': 'Under Review', 'archived': 'Archived'}
+REQUIREMENT_STATUS_NAMES = {
+    'proposed': 'Proposed', 'ready': 'Ready', 'in progress': 'In Progress', 'implemented': 'Implemented',
+    'validated': 'Validated', 'deferred': 'Deferred', 'rejected': 'Rejected',
+}
+UNADDRESSED_REQUIREMENT_STATUSES = ('Proposed', 'Ready')
+REQUIREMENT_STALE_DAYS = 90
+SUMMARY_STEP_LIMIT = 3
+
+
+def _canonical_status(value: Any, names: Dict[str, str], default: str) -> str:
+    raw = str(value or default).strip()
+    return names.get(raw.lower().replace('_', ' ').replace('-', ' '), raw)
+
+
+def _as_list(value: Any) -> List[Any]:
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
+def _requirement_id(value: Any) -> str:
+    """Normalise ``0002``, ``REQ-0002``, ``req0002_name`` or ``2`` to the four-digit form ``0002``."""
+    text = str(value).strip()
+    match = re.match(r'^(?:req)?-?([0-9A-Fa-f]{1,4})(?:_.*)?$', text, re.IGNORECASE)
+    return match.group(1).upper().zfill(4) if match else text
+
+
+def _requirement_records(root_dir: str) -> List[Dict[str, Any]]:
+    validator = _load_validator()
+    records = []
+    for path in validator.find_component_files(root_dir, 'requirement'):
+        frontmatter = validator.extract_frontmatter(path) or {}
+        records.append({
+            'id': _requirement_id(frontmatter.get('id') or Path(path).stem),
+            'title': str(frontmatter.get('title') or Path(path).stem),
+            'status': _canonical_status(frontmatter.get('status'), REQUIREMENT_STATUS_NAMES, 'Proposed'),
+            'created': frontmatter.get('created'),
+            'related_tenets': [str(t).strip() for t in _as_list(frontmatter.get('related_tenets'))],
+        })
+    return sorted(records, key=lambda r: r['id'])
+
+
+def tenet_health(root_dir: str = '.', today=None) -> Optional[Dict[str, Any]]:
+    """Summarise tenets from their frontmatter: status counts, overdue reviews, conflicts and usage.
+
+    Review dates and conflict pairs come from the structure validator, so both tools agree on them.
+    Returns None when the project has no tenet files.
+    """
+    validator = _load_validator()
+    records = validator.tenet_records(root_dir)
+    if not records:
+        return None
+    today = today or datetime.now().date()
+
+    by_status: Dict[str, int] = {}
+    overdue, under_review, live = [], [], []
+    for tenet_id, (_, frontmatter) in sorted(records.items()):
+        status = _canonical_status(frontmatter.get('status'), TENET_STATUS_NAMES, 'Active')
+        by_status[status] = by_status.get(status, 0) + 1
+        if status == 'Archived':
+            continue
+        live.append(tenet_id)
+        if status == 'Under Review':
+            under_review.append(tenet_id)
+        due = validator.tenet_review_due(frontmatter)
+        if due and due < today:
+            overdue.append({'id': tenet_id, 'due': due.isoformat(), 'last_reviewed': str(frontmatter.get('last_reviewed'))})
+
+    usage: Dict[str, List[str]] = {tenet_id: [] for tenet_id in live}
+    if os.path.isdir(os.path.join(root_dir, 'requirements')):
+        for requirement in _requirement_records(root_dir):
+            for tenet_id in requirement['related_tenets']:
+                if tenet_id in usage:
+                    usage[tenet_id].append(requirement['id'])
+
+    return {
+        'total': len(records),
+        'by_status': by_status,
+        'overdue': overdue,
+        'under_review': under_review,
+        'conflicts': validator.tenet_conflict_pairs(root_dir),
+        'usage': usage,
+        'unused': [tenet_id for tenet_id, cited in usage.items() if not cited],
+    }
+
+
+def requirement_coverage(root_dir: str = '.', today=None) -> Optional[Dict[str, Any]]:
+    """Summarise requirements: status counts, the oldest unaddressed one, and Ready ones no CIP covers.
+
+    "Unaddressed" means Proposed or Ready and listed in no CIP's ``related_requirements``;
+    age is measured from ``created``.
+    Returns None when the project has no requirement files.
+    """
+    requirements = _requirement_records(root_dir)
+    if not requirements:
+        return None
+    today = today or datetime.now().date()
+    validator = _load_validator()
+
+    covered = set()
+    for path in validator.find_component_files(root_dir, 'cip'):
+        frontmatter = validator.extract_frontmatter(path) or {}
+        covered.update(_requirement_id(r) for r in _as_list(frontmatter.get('related_requirements')))
+
+    by_status: Dict[str, int] = {}
+    unaddressed = []
+    for requirement in requirements:
+        by_status[requirement['status']] = by_status.get(requirement['status'], 0) + 1
+        created = validator._as_date(requirement['created']) if requirement['created'] else None
+        requirement['age_days'] = (today - created).days if created else None
+        if requirement['status'] in UNADDRESSED_REQUIREMENT_STATUSES and requirement['id'] not in covered:
+            unaddressed.append(requirement)
+
+    dated = sorted((r for r in unaddressed if r['age_days'] is not None), key=lambda r: -r['age_days'])
+    return {
+        'total': len(requirements),
+        'by_status': by_status,
+        'oldest_unaddressed': dated[0] if dated else None,
+        'ready_uncovered': [r for r in requirements if r['status'] == 'Ready' and r['id'] not in covered],
+        'stale': sorted((r for r in dated if r['age_days'] > REQUIREMENT_STALE_DAYS), key=lambda r: r['id']),
+    }
+
+
+def tenet_health_steps(health: Optional[Dict[str, Any]]) -> List[str]:
+    """Next steps for overdue tenet reviews (with their declared conflicts) and unfinished reviews."""
+    if not health:
+        return []
+    steps = []
+    for tenet in health['overdue'][:SUMMARY_STEP_LIMIT]:
+        others = [b if a == tenet['id'] else a for a, b in health['conflicts'] if tenet['id'] in (a, b)]
+        conflicts = "; check its declared conflict with " + ", ".join(f"'{o}'" for o in others) if others else ""
+        steps.append(
+            f"Review tenet '{tenet['id']}' (due {tenet['due']}){conflicts}, then update last_reviewed "
+            f"(see tenets/README.md#reviewing-tenets)"
+        )
+    for tenet_id in health['under_review'][:SUMMARY_STEP_LIMIT]:
+        steps.append(f"Conclude the review of tenet '{tenet_id}': set its status back to Active, or to Archived")
+    return steps
+
+
+def requirement_coverage_steps(coverage: Optional[Dict[str, Any]]) -> List[str]:
+    """Next steps for Ready requirements with no CIP and requirements left unaddressed for too long."""
+    if not coverage:
+        return []
+    steps = []
+    uncovered = {r['id'] for r in coverage['ready_uncovered']}
+    for requirement in coverage['ready_uncovered'][:SUMMARY_STEP_LIMIT]:
+        steps.append(
+            f"Write a CIP for Ready requirement REQ-{requirement['id']} ({requirement['title']}): "
+            f"no CIP lists it in related_requirements"
+        )
+    stale = [r for r in coverage['stale'] if r['id'] not in uncovered]
+    for requirement in stale[:SUMMARY_STEP_LIMIT]:
+        steps.append(
+            f"REQ-{requirement['id']} ({requirement['title']}) has been {requirement['status']} for "
+            f"{requirement['age_days']} days: refine it, or set it to Deferred or Rejected"
+        )
+    return steps
+
+
+def print_tenet_health(health: Optional[Dict[str, Any]]) -> None:
+    print(f"{Colors.BOLD}Tenets:{Colors.ENDC}")
+    if not health:
+        print(f"  {Colors.YELLOW}No tenets found{Colors.ENDC}\n")
+        return
+    print(f"  Total: {health['total']}")
+    for status, count in health['by_status'].items():
+        print(f"  {status}: {count}")
+    if health['overdue']:
+        overdue = ", ".join(f"{t['id']} (due {t['due']})" for t in health['overdue'])
+        print(f"  {Colors.YELLOW}Overdue for review:{Colors.ENDC} {overdue}")
+    if health['conflicts']:
+        print(f"  Declared conflicts: {', '.join(f'{a} <-> {b}' for a, b in health['conflicts'])}")
+    if health['unused']:
+        print(f"  Not cited by any requirement: {', '.join(health['unused'])}")
+    print("")
+
+
+def print_requirement_coverage(coverage: Optional[Dict[str, Any]]) -> None:
+    print(f"{Colors.BOLD}Requirements:{Colors.ENDC}")
+    if not coverage:
+        print(f"  {Colors.YELLOW}No requirements found{Colors.ENDC}\n")
+        return
+    print(f"  Total: {coverage['total']}")
+    for status, count in coverage['by_status'].items():
+        print(f"  {status}: {count}")
+    oldest = coverage['oldest_unaddressed']
+    if oldest:
+        print(f"  Oldest unaddressed: REQ-{oldest['id']} ({oldest['status']}, {oldest['age_days']} days)")
+    if coverage['ready_uncovered']:
+        print(f"  {Colors.YELLOW}Ready without a CIP:{Colors.ENDC} {len(coverage['ready_uncovered'])}")
+        for requirement in coverage['ready_uncovered']:
+            print(f"    - REQ-{requirement['id']}: {requirement['title']}")
+    print("")
+
+
 def run_validation() -> Dict[str, Any]:
     """Run VibeSafe structure validation and return summary.
     
@@ -1708,7 +1906,9 @@ def generate_next_steps(git_info: Dict[str, Any], cips_info: Dict[str, Any],
                          validation_info: Dict[str, Any] = None,
                          gaps_info: Dict[str, Any] = None,
                          local_mod=None,
-                         context: Dict[str, Any] = None) -> List[str]:
+                         context: Dict[str, Any] = None,
+                         tenet_health: Optional[Dict[str, Any]] = None,
+                         requirement_coverage: Optional[Dict[str, Any]] = None) -> List[str]:
     """Generate suggested next steps based on the project state."""
     next_steps = []
 
@@ -1753,8 +1953,10 @@ def generate_next_steps(git_info: Dict[str, Any], cips_info: Dict[str, Any],
             next_steps.append("Create tenets directory and define your project's guiding principles")
         elif tenet_info.get('status') == 'empty':
             next_steps.append("Create your first project tenet to document guiding principles")
-        elif tenet_info.get('needs_review'):
+        elif tenet_info.get('needs_review') and not tenet_health:
             next_steps.append("Review and update project tenets to reflect current practices")
+    next_steps.extend(tenet_health_steps(tenet_health))
+    next_steps.extend(requirement_coverage_steps(requirement_coverage))
     
     # Add suggestion to create requirements framework if missing
     if not requirements_info.get('has_framework'):
@@ -1977,6 +2179,7 @@ def main():
     parser.add_argument('--cip-only', action='store_true', help='Only show CIP information')
     parser.add_argument('--backlog-only', action='store_true', help='Only show backlog information')
     parser.add_argument('--requirements-only', action='store_true', help='Only show requirements information')
+    parser.add_argument('--tenets-only', action='store_true', help='Only show tenet health')
     parser.add_argument('--quiet', action='store_true', help='Suppress all output except next steps')
     parser.add_argument('--compression-check', action='store_true', help='Show compression candidates (closed CIPs needing documentation)')
     parser.add_argument('--show-doc-spec', action='store_true', help='Display documentation specification (.vibesafe/documentation.yml)')
@@ -2137,7 +2340,7 @@ def main():
 
     # Get CIP info if not backlog-only
     cips_info = {}
-    if not args.backlog_only and not args.requirements_only:
+    if not (args.backlog_only or args.requirements_only or args.tenets_only):
         cips_info = scan_cips()
         if not args.no_git:
             annotate_cip_branches(cips_info)
@@ -2208,7 +2411,7 @@ def main():
     
     # Get backlog info if not cip-only
     backlog_info = {}
-    if not args.cip_only and not args.requirements_only:
+    if not (args.cip_only or args.requirements_only or args.tenets_only):
         backlog_info = scan_backlog()
         if github:
             annotate_github(github, backlog_info)
@@ -2239,47 +2442,26 @@ def main():
             
             print("")
 
-    full_view = not (args.cip_only or args.backlog_only or args.requirements_only)
+    full_view = not (args.cip_only or args.backlog_only or args.requirements_only or args.tenets_only)
     if github and full_view and not args.quiet:
         print_github_glance(github_glance(github), github.slug, cips_info)
     
-    # Get requirements info if not cip-only or backlog-only, or if requirements-only
-    requirements_info = {}
-    if not args.cip_only and not args.backlog_only or args.requirements_only:
-        requirements_info = scan_requirements()
-        
+    # CIP-0011: tenet health and requirement coverage, read from frontmatter
+    health = None
+    if full_view or args.tenets_only:
+        health = tenet_health()
         if not args.quiet:
-            print(f"{Colors.BOLD}Requirements Framework:{Colors.ENDC}")
-            if requirements_info['has_framework']:
-                print(f"  Framework installed: {Colors.GREEN}Yes{Colors.ENDC}")
-                
-                if requirements_info['patterns']:
-                    print(f"  Patterns: {len(requirements_info['patterns'])}")
-                    for pattern in requirements_info['patterns']:
-                        print(f"    - {pattern}")
-                else:
-                    print(f"  Patterns: {Colors.YELLOW}None defined{Colors.ENDC}")
-                
-                prompt_count = sum(len(prompts) for prompts in requirements_info['prompts'].values())
-                if prompt_count > 0:
-                    print(f"  Prompts: {prompt_count}")
-                    for prompt_type, prompts in requirements_info['prompts'].items():
-                        if prompts:
-                            print(f"    - {prompt_type.capitalize()}: {len(prompts)}")
-                else:
-                    print(f"  Prompts: {Colors.YELLOW}None defined{Colors.ENDC}")
-                
-                if requirements_info['integrations']:
-                    print(f"  Integrations: {len(requirements_info['integrations'])}")
-                    for integration in requirements_info['integrations']:
-                        print(f"    - {integration}")
-                else:
-                    print(f"  Integrations: {Colors.YELLOW}None defined{Colors.ENDC}")
-            else:
-                print(f"  Framework installed: {Colors.RED}No{Colors.ENDC}")
-            
-            print("")
-    
+            print_tenet_health(health)
+
+    requirements_info = {}
+    coverage = None
+    if full_view or args.requirements_only:
+        requirements_info = scan_requirements()
+        if requirements_info['has_framework']:
+            coverage = requirement_coverage()
+        if not args.quiet:
+            print_requirement_coverage(coverage)
+
     # Check tenet status
     tenet_info = check_tenet_status()
     
@@ -2302,19 +2484,25 @@ def main():
         "cips_info": cips_info,
         "backlog_info": backlog_info,
         "requirements_info": requirements_info,
+        "tenet_health": health,
+        "requirement_coverage": coverage,
         "github_repo": github_repo,
         "args": args,
     }
 
     # Generate next steps
-    if args.cip_only:
+    if args.tenets_only:
+        next_steps = tenet_health_steps(health)
+    elif args.cip_only:
         next_steps = generate_next_steps(git_info, cips_info, {}, {}, tenet_info, validation_info, gaps_info, local_mod, context)
     elif args.backlog_only:
         next_steps = generate_next_steps(git_info, {}, backlog_info, {}, tenet_info, validation_info, gaps_info, local_mod, context)
     elif args.requirements_only:
-        next_steps = generate_next_steps(git_info, {'by_status': {'proposed': []}}, {'by_status': {'proposed': []}, 'by_priority': {'high': []}}, requirements_info, tenet_info, validation_info, gaps_info, local_mod, context)
+        next_steps = generate_next_steps(git_info, {'by_status': {'proposed': []}}, {'by_status': {'proposed': []}, 'by_priority': {'high': []}}, requirements_info, tenet_info, validation_info, gaps_info, local_mod, context,
+                                         requirement_coverage=coverage)
     else:
-        next_steps = generate_next_steps(git_info, cips_info, backlog_info, requirements_info, tenet_info, validation_info, gaps_info, local_mod, context)
+        next_steps = generate_next_steps(git_info, cips_info, backlog_info, requirements_info, tenet_info, validation_info, gaps_info, local_mod, context,
+                                         tenet_health=health, requirement_coverage=coverage)
 
     if next_steps:
         print_section("Suggested Next Steps")

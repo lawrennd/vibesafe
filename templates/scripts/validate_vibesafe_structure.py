@@ -1263,7 +1263,7 @@ def tenet_review_due(frontmatter: Dict[str, Any]) -> Optional[date]:
     return last + timedelta(days=days)
 
 
-def _tenet_records(root_dir: str) -> Dict[str, Tuple[str, Dict[str, Any]]]:
+def tenet_records(root_dir: str) -> Dict[str, Tuple[str, Dict[str, Any]]]:
     """Map tenet id (frontmatter ``id`` or file stem) to (path, frontmatter)."""
     records = {}
     for path in find_component_files(root_dir, 'tenet'):
@@ -1287,7 +1287,7 @@ def _conflicts_of(frontmatter: Dict[str, Any]) -> List[str]:
 def check_tenet_reviews(root_dir: str, result, today=None) -> None:
     """Warn when an Active or Under Review tenet is past its review date, or its frequency is unknown."""
     today = today or datetime.now().date()
-    for tenet_id, (path, frontmatter) in sorted(_tenet_records(root_dir).items()):
+    for tenet_id, (path, frontmatter) in sorted(tenet_records(root_dir).items()):
         if _is_archived(frontmatter) or not frontmatter.get('review_frequency'):
             continue
         frequency = str(frontmatter['review_frequency']).strip()
@@ -1310,7 +1310,7 @@ def check_tenet_reviews(root_dir: str, result, today=None) -> None:
 
 def tenet_conflict_pairs(root_dir: str) -> List[Tuple[str, str]]:
     """Declared ``conflicts_with`` pairs between non-archived tenets, each listed once in sorted order."""
-    records = {tid: fm for tid, (_, fm) in _tenet_records(root_dir).items() if not _is_archived(fm)}
+    records = {tid: fm for tid, (_, fm) in tenet_records(root_dir).items() if not _is_archived(fm)}
     pairs = set()
     for tenet_id, frontmatter in records.items():
         for other in _conflicts_of(frontmatter):
@@ -1321,7 +1321,7 @@ def tenet_conflict_pairs(root_dir: str) -> List[Tuple[str, str]]:
 
 def check_tenet_conflicts(root_dir: str, result) -> None:
     """Warn on ``conflicts_with`` entries that name missing or archived tenets, or are not reciprocated."""
-    records = _tenet_records(root_dir)
+    records = tenet_records(root_dir)
     for tenet_id, (path, frontmatter) in sorted(records.items()):
         if _is_archived(frontmatter):
             continue

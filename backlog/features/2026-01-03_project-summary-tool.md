@@ -1,7 +1,7 @@
 ---
 id: "2026-01-03_project-summary-tool"
 title: "Phase 4: Tenet Health and Requirement Coverage in whats-next"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-01-03"
 last_updated: "2026-12-24"
@@ -19,13 +19,13 @@ Implement Phase 4 of CIP-0011 as amended on 2026-12-24: extend `whats-next` with
 
 ## Acceptance Criteria
 
-- [ ] Tenet health section: counts by status (Active, Under Review, Archived), tenets overdue for review from `last_reviewed` and `review_frequency`, declared `conflicts_with` pairs, and usage (requirements citing each tenet in `related_tenets`; unused tenets noted)
-- [ ] Requirement coverage: counts by status, age of the oldest requirement that is not yet In Progress or later, and Ready requirements that no CIP lists in `related_requirements`
-- [ ] Next steps for overdue tenet reviews, uncovered Ready requirements and declared conflicts
-- [ ] `--tenets-only` flag, parallel to `--cip-only`, `--backlog-only` and `--requirements-only`
-- [ ] Tests for the analysis, the flag and the next steps
-- [ ] Timing test: a local-only run (`--no-git --no-github --skip-validation --no-update`) on a small fixture project finishes in under two seconds (REQ-0005)
-- [ ] Canonical `templates/scripts/whats_next.py` and the runtime copy stay identical
+- [x] Tenet health section: counts by status (Active, Under Review, Archived), tenets overdue for review from `last_reviewed` and `review_frequency`, declared `conflicts_with` pairs, and usage (requirements citing each tenet in `related_tenets`; unused tenets noted)
+- [x] Requirement coverage: counts by status, age of the oldest unaddressed requirement (Proposed or Ready, and listed by no CIP), and Ready requirements that no CIP lists in `related_requirements`
+- [x] Next steps for overdue tenet reviews, uncovered Ready requirements and declared conflicts
+- [x] `--tenets-only` flag, parallel to `--cip-only`, `--backlog-only` and `--requirements-only`
+- [x] Tests for the analysis, the flag and the next steps
+- [x] Timing test: a local-only run (`--no-git --no-github --skip-validation --no-update`) on a small fixture project finishes in under two seconds (REQ-0005)
+- [x] Canonical `templates/scripts/whats_next.py` and the runtime copy stay identical
 
 ## Implementation Notes
 
@@ -46,3 +46,11 @@ Task created. Requires Phases 0, 1, 3 completion.
 
 ### 2026-12-24
 Rescoped with CIP-0011's amendment: extend `whats-next` instead of creating `project_summary.py`. Moved to Ready.
+
+Implemented (CIP-0011 Phase 4), after merging the CIP-001A branch for the shared validator loader:
+- `tenet_health()` and `requirement_coverage()` in `whats_next.py`, built on the validator's `tenet_records`, `tenet_review_due` and `tenet_conflict_pairs`, so both tools agree on what "overdue" means.
+- "Tenets" and "Requirements" sections replace the legacy requirements-framework display (patterns, prompts, integrations from `ai-requirements/`).
+- Next steps: overdue reviews (naming declared conflicts to check), unfinished Under Review tenets, Ready requirements with no CIP, and unaddressed requirements older than 90 days. Frontmatter health replaces the modification-time review hint.
+- A requirement that a CIP lists counts as addressed: the first real run flagged REQ-0001 to REQ-0003 as stuck in Ready although CIP-0011 covers them.
+- `--tenets-only`; `tenet_health` and `requirement_coverage` added to the local-hook context.
+- `tests/test_whats_next_summary.py` (25 tests, including the under-two-seconds local-only run); 397 pytest and 56 bats tests pass. A local-only run on this repository takes about 0.15 s.

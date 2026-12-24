@@ -7,6 +7,7 @@ The "What's Next" script is a project status summarizer that helps LLMs and huma
 - Git repository status
 - CIP (Code Improvement Proposal) status
 - Backlog item status
+- Tenet health and requirement coverage
 - Recommended next steps
 - Files needing YAML frontmatter
 
@@ -71,7 +72,8 @@ The script supports several command line options:
 - `--no-color`: Disable colored output
 - `--cip-only`: Only show CIP information
 - `--backlog-only`: Only show backlog information
-- `--requirements-only`: Only show requirements information
+- `--requirements-only`: Only show requirement coverage
+- `--tenets-only`: Only show tenet health
 - `--compression-check`: Show detailed compression candidates (closed CIPs needing compression)
 - `--quiet`: Suppress all output except next steps
 - `--no-github`: Skip GitHub enrichment, so no `gh` calls are made
@@ -113,6 +115,23 @@ The next steps then suggest switching to the work branch or its worktree, or not
 ### Backlog Status
 
 Lists backlog items, highlighting high-priority items and those in progress, and identifies items missing YAML frontmatter.
+
+### Tenet Health
+
+Reads each tenet's frontmatter and reports:
+
+- counts by `status` (Active, Under Review, Archived);
+- tenets overdue for review, where the due date is `last_reviewed` plus `review_frequency` (Annual, Semi-annual, Quarterly or Monthly), the same rule the structure validator uses;
+- declared `conflicts_with` pairs between tenets that are not Archived;
+- tenets that no requirement cites in `related_tenets`.
+
+Overdue tenets get a next step to review them, mentioning any declared conflicts to check during the review; Under Review tenets get a next step to conclude the review. The review process is described in `tenets/README.md`. Use `--tenets-only` to see just this section and its next steps.
+
+### Requirement Coverage
+
+Reports requirements by status and the age, from `created`, of the oldest unaddressed requirement. Unaddressed means Proposed or Ready and listed in no CIP's `related_requirements`. Ready requirements that no CIP lists are named, with a next step to write a CIP for each. Unaddressed requirements older than 90 days get a next step to refine them, or set them to Deferred or Rejected.
+
+A local-only run (`--no-git --no-github --skip-validation --no-update`) is expected to finish in under two seconds; a test checks this on a small fixture project.
 
 ### GitHub Enrichment (optional)
 
@@ -277,6 +296,9 @@ Both hooks receive the same `context` dict:
 | `cips_info` | `dict` | Output of `scan_cips()` |
 | `backlog_info` | `dict` | Output of `scan_backlog()` |
 | `requirements_info` | `dict` | Output of `scan_requirements()` |
+| `tenet_health` | `dict` or `None` | Output of `tenet_health()`; `None` when not shown or no tenets exist |
+| `requirement_coverage` | `dict` or `None` | Output of `requirement_coverage()`; `None` when not shown or no requirements exist |
+| `github_repo` | `dict` or `None` | `{host, owner, name}` when GitHub enrichment is on |
 | `args` | `argparse.Namespace` | CLI arguments (e.g. `args.quiet`) |
 
 `get_local_sections()` additionally receives `context["position"]` set to
