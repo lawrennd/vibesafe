@@ -65,6 +65,8 @@
 <li class="toctree-l3"><a class="reference internal" href="#git-status">Git Status</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#cip-status">CIP Status</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#backlog-status">Backlog Status</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#tenet-health">Tenet Health</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#requirement-coverage">Requirement Coverage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#github-enrichment-optional">GitHub Enrichment (optional)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#recommended-next-steps">Recommended Next Steps</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#files-needing-yaml-frontmatter">Files Needing YAML Frontmatter</a></li>
@@ -150,6 +152,7 @@
 <li><p>Git repository status</p></li>
 <li><p>CIP (Code Improvement Proposal) status</p></li>
 <li><p>Backlog item status</p></li>
+<li><p>Tenet health and requirement coverage</p></li>
 <li><p>Recommended next steps</p></li>
 <li><p>Files needing YAML frontmatter</p></li>
 </ul>
@@ -213,7 +216,8 @@ deactivate<span class="w">  </span><span class="c1"># When finished</span>
 <li><p><code class="docutils literal notranslate"><span class="pre">--no-color</span></code>: Disable colored output</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--cip-only</span></code>: Only show CIP information</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--backlog-only</span></code>: Only show backlog information</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">--requirements-only</span></code>: Only show requirements information</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--requirements-only</span></code>: Only show requirement coverage</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--tenets-only</span></code>: Only show tenet health</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--compression-check</span></code>: Show detailed compression candidates (closed CIPs needing compression)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--quiet</span></code>: Suppress all output except next steps</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--no-github</span></code>: Skip GitHub enrichment, so no <code class="docutils literal notranslate"><span class="pre">gh</span></code> calls are made</p></li>
@@ -254,6 +258,22 @@ deactivate<span class="w">  </span><span class="c1"># When finished</span>
 <section id="backlog-status">
 <h3>Backlog Status<a class="headerlink" href="#backlog-status" title="Link to this heading"></a></h3>
 <p>Lists backlog items, highlighting high-priority items and those in progress, and identifies items missing YAML frontmatter.</p>
+</section>
+<section id="tenet-health">
+<h3>Tenet Health<a class="headerlink" href="#tenet-health" title="Link to this heading"></a></h3>
+<p>Reads each tenet’s frontmatter and reports:</p>
+<ul class="simple">
+<li><p>counts by <code class="docutils literal notranslate"><span class="pre">status</span></code> (Active, Under Review, Archived);</p></li>
+<li><p>tenets overdue for review, where the due date is <code class="docutils literal notranslate"><span class="pre">last_reviewed</span></code> plus <code class="docutils literal notranslate"><span class="pre">review_frequency</span></code> (Annual, Semi-annual, Quarterly or Monthly), the same rule the structure validator uses;</p></li>
+<li><p>declared <code class="docutils literal notranslate"><span class="pre">conflicts_with</span></code> pairs between tenets that are not Archived;</p></li>
+<li><p>tenets that no requirement cites in <code class="docutils literal notranslate"><span class="pre">related_tenets</span></code>.</p></li>
+</ul>
+<p>Overdue tenets get a next step to review them, mentioning any declared conflicts to check during the review; Under Review tenets get a next step to conclude the review. The review process is described in <code class="docutils literal notranslate"><span class="pre">tenets/README.md</span></code>. Use <code class="docutils literal notranslate"><span class="pre">--tenets-only</span></code> to see just this section and its next steps.</p>
+</section>
+<section id="requirement-coverage">
+<h3>Requirement Coverage<a class="headerlink" href="#requirement-coverage" title="Link to this heading"></a></h3>
+<p>Reports requirements by status and the age, from <code class="docutils literal notranslate"><span class="pre">created</span></code>, of the oldest unaddressed requirement. Unaddressed means Proposed or Ready and listed in no CIP’s <code class="docutils literal notranslate"><span class="pre">related_requirements</span></code>. Ready requirements that no CIP lists are named, with a next step to write a CIP for each. Unaddressed requirements older than 90 days get a next step to refine them, or set them to Deferred or Rejected.</p>
+<p>A local-only run (<code class="docutils literal notranslate"><span class="pre">--no-git</span> <span class="pre">--no-github</span> <span class="pre">--skip-validation</span> <span class="pre">--no-update</span></code>) is expected to finish in under two seconds; tests check this on a small fixture project and on VibeSafe’s own repository. A default run also runs the structure validator in a subprocess, which adds about half a second on an idle machine.</p>
 </section>
 <section id="github-enrichment-optional">
 <h3>GitHub Enrichment (optional)<a class="headerlink" href="#github-enrichment-optional" title="Link to this heading"></a></h3>
@@ -456,7 +476,19 @@ list.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">dict</span></code></p></td>
 <td><p>Output of <code class="docutils literal notranslate"><span class="pre">scan_requirements()</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">args</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tenet_health</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">dict</span></code> or <code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p>Output of <code class="docutils literal notranslate"><span class="pre">tenet_health()</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> when not shown or no tenets exist</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">requirement_coverage</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">dict</span></code> or <code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p>Output of <code class="docutils literal notranslate"><span class="pre">requirement_coverage()</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> when not shown or no requirements exist</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">github_repo</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">dict</span></code> or <code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{host,</span> <span class="pre">owner,</span> <span class="pre">name}</span></code> when GitHub enrichment is on</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">args</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">argparse.Namespace</span></code></p></td>
 <td><p>CLI arguments (e.g. <code class="docutils literal notranslate"><span class="pre">args.quiet</span></code>)</p></td>
 </tr>
