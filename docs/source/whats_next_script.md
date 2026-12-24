@@ -99,7 +99,15 @@ Shows the current branch, recent commits, modified files, and untracked files.
 
 ### CIP Status
 
-Lists all CIPs, categorized by their status (proposed, accepted, implemented, closed), and identifies those missing YAML frontmatter.
+Lists all CIPs, categorized by their status (proposed, accepted, in progress, implemented, closed, rejected, deferred), and identifies those missing YAML frontmatter.
+
+When a CIP declares a `branch` ([CIP-001C](../../cip/cip001C.md)), the listing shows it beside the CIP. Unless you pass `--no-git`, the script also reads local git state, without fetching, to report:
+
+- whether the work branch exists locally, and the CIP's status on that branch;
+- the worktree where the branch is checked out, if any;
+- unpushed CIP commits on the default branch, because a CIP number is not locked until it reaches the remote.
+
+The next steps then suggest switching to the work branch or its worktree, or note that accepted CIP files on the default branch are landmarks and that living work is on their branches. The default branch comes from `origin/HEAD`, then local `main` or `master`.
 
 ### Backlog Status
 
@@ -313,7 +321,7 @@ def get_local_next_steps(context):
 ### Validation Checks
 
 The `scripts/validate_vibesafe_structure.py` script runs automatically as a pre-commit hook
-and validates VibeSafe structure conformance. It performs six steps:
+and validates VibeSafe structure conformance. It performs seven steps:
 
 | Step | Check | Flag to skip |
 |------|-------|--------------|
@@ -323,6 +331,7 @@ and validates VibeSafe structure conformance. It performs six steps:
 | 4 | System file drift (template vs runtime) | — |
 | 5 | Git-based governance drift | `--no-governance-drift` |
 | 6 | CIP→backlog coverage | `--no-cip-backlog-check` |
+| 7 | CIP number collision with `origin/<default>` | — |
 
 #### CIP-Backlog Coverage Check (`--no-cip-backlog-check`)
 
@@ -344,6 +353,26 @@ YAML frontmatter (replacing `0019` with the relevant CIP id).
 
 **How to skip:** Pass `--no-cip-backlog-check` to the validator, or use the `--strict`
 flag only when you want hard enforcement.
+
+**Work branches (CIP-001C):** If the CIP declares `branch`, the check counts tasks on the
+current checkout or on that branch's tree. When the branch is not available locally, the
+validator reports an informational note and does not warn. When the branch exists but holds no
+tasks for the CIP, the warning names the branch.
+
+#### CIP `branch` Field Check (CIP-001C)
+
+Runs with the frontmatter checks in step 3. It warns, never errors, when `branch` does not
+start with `cip{id}-` (the id is case-insensitive), and when an Accepted or In Progress CIP has
+no `branch`. The field is optional.
+
+#### CIP Number Collision Check (CIP-001C)
+
+Step 7 compares local CIPs with the remote-tracking copy of the default branch (`origin/HEAD`,
+then `origin/main`, then `origin/master`). It warns when the same CIP number carries a different
+title on the remote. The CIP published on the remote keeps the number; renumber the unpublished
+one. The check reads only refs you have already fetched, never runs `git fetch`, and skips silently
+when no remote ref exists. It takes the number from the filename, because PyYAML reads an
+unquoted `id: 0011` as an octal integer.
 
 ### Testing
 

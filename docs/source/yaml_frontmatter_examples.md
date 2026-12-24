@@ -36,6 +36,7 @@ github_prs: [101]
 - `related_requirements`: Requirement IDs this CIP implements
 - `implementation_date`: The date the CIP was implemented (for implemented CIPs)
 - `completion_date`: The date the CIP was closed (for closed CIPs)
+- `branch`: Work branch for an accepted CIP, named `cip{id}-short-slug` (optional; CIP-001C)
 - `github_issues`: List of related GitHub issue numbers (optional; CIP-001A)
 - `github_prs`: List of related GitHub pull request numbers (optional; CIP-001A)
 - `github_discussions`: List of related GitHub discussion numbers (optional; CIP-001A)

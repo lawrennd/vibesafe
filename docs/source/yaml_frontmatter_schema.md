@@ -60,6 +60,7 @@ related_requirements: []       # Bottom-up: Which requirements this implements
 related_cips: []               # Optional: Related CIPs
 blocked_by: "0012"             # Optional: CIP ID blocking this (use with Deferred)
 superseded_by: "0013"          # Optional: CIP ID replacing this (use with Rejected)
+branch: "cip0011-short-slug"   # Optional: work branch, set at acceptance; must start with cip{id}- (CIP-001C)
 tags: []
 ```
 
