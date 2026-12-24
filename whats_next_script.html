@@ -65,6 +65,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#git-status">Git Status</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#cip-status">CIP Status</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#backlog-status">Backlog Status</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#github-enrichment-optional">GitHub Enrichment (optional)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#recommended-next-steps">Recommended Next Steps</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#files-needing-yaml-frontmatter">Files Needing YAML Frontmatter</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#compression-suggestions-new">Compression Suggestions (New)</a></li>
@@ -215,6 +216,7 @@ deactivate<span class="w">  </span><span class="c1"># When finished</span>
 <li><p><code class="docutils literal notranslate"><span class="pre">--requirements-only</span></code>: Only show requirements information</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--compression-check</span></code>: Show detailed compression candidates (closed CIPs needing compression)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--quiet</span></code>: Suppress all output except next steps</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--no-github</span></code>: Skip GitHub enrichment, so no <code class="docutils literal notranslate"><span class="pre">gh</span></code> calls are made</p></li>
 </ul>
 <p>Examples:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Show only the next steps (useful for quick reference)</span>
@@ -252,6 +254,12 @@ deactivate<span class="w">  </span><span class="c1"># When finished</span>
 <section id="backlog-status">
 <h3>Backlog Status<a class="headerlink" href="#backlog-status" title="Link to this heading"></a></h3>
 <p>Lists backlog items, highlighting high-priority items and those in progress, and identifies items missing YAML frontmatter.</p>
+</section>
+<section id="github-enrichment-optional">
+<h3>GitHub Enrichment (optional)<a class="headerlink" href="#github-enrichment-optional" title="Link to this heading"></a></h3>
+<p>When a CIP, backlog task or CoE lists GitHub numbers in its frontmatter (<code class="docutils literal notranslate"><span class="pre">github_issues</span></code>, <code class="docutils literal notranslate"><span class="pre">github_prs</span></code>, <code class="docutils literal notranslate"><span class="pre">github_discussions</span></code>; <span class="xref myst">CIP-001A</span>), the listing shows each linked item’s state and title beside the artifact, for example <code class="docutils literal notranslate"><span class="pre">—</span> <span class="pre">PR</span> <span class="pre">#16</span> <span class="pre">merged</span> <span class="pre">&quot;Fix</span> <span class="pre">CIP</span> <span class="pre">id</span> <span class="pre">parsing&quot;</span></code>. A short <strong>GitHub</strong> section after the backlog lists up to five open PRs, naming the CIP whose declared <code class="docutils literal notranslate"><span class="pre">branch</span></code> a PR comes from, and up to five open issues labelled <code class="docutils literal notranslate"><span class="pre">vibesafe</span></code> if the repository uses that label. The label is a convention, not a requirement.</p>
+<p>Enrichment runs only when all three hold: <code class="docutils literal notranslate"><span class="pre">gh</span></code> is on <code class="docutils literal notranslate"><span class="pre">PATH</span></code>, <code class="docutils literal notranslate"><span class="pre">origin</span></code> points at <code class="docutils literal notranslate"><span class="pre">github.com</span></code> or a <code class="docutils literal notranslate"><span class="pre">github.*</span></code> Enterprise host, and <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">auth</span> <span class="pre">status</span></code> succeeds. Otherwise the script skips GitHub silently. It is read-only: <code class="docutils literal notranslate"><span class="pre">whats-next</span></code> never creates, closes or relabels GitHub items, and never changes VibeSafe status from GitHub state. It only suggests next steps when the two disagree, such as an In Progress CIP with an open PR, merged PRs on an Accepted or In Progress CIP, a Completed task whose issue is still open, or an open task whose issue is closed.</p>
+<p><strong>Performance</strong>: each lookup is a network call. Results are cached for the run and capped at 25 <code class="docutils literal notranslate"><span class="pre">gh</span></code> calls; the repo glance is skipped when linked items have used half of that budget. A run with GitHub enrichment can therefore take a few seconds longer than the local-only target of under two seconds. Use <code class="docutils literal notranslate"><span class="pre">--no-github</span></code> when speed matters or you are offline.</p>
 </section>
 <section id="recommended-next-steps">
 <h3>Recommended Next Steps<a class="headerlink" href="#recommended-next-steps" title="Link to this heading"></a></h3>
