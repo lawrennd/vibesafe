@@ -1,7 +1,7 @@
 ---
 created: '2026-01-03'
 id: 0008
-last_updated: '2026-01-03'
+last_updated: '2026-12-24'
 priority: High
 related_tenets:
 - user-autonomy
@@ -9,7 +9,7 @@ stakeholders:
 - vibesafe-users
 - developers
 - ai-assistants
-status: Ready
+status: Implemented
 tags:
 - user-experience
 - clarity
@@ -34,13 +34,13 @@ This clarity protects user autonomy and reduces cognitive load.
 
 ## Acceptance Criteria
 
-- [ ] VibeSafe's internal resources use distinct names that don't collide with user conventions
-- [ ] Framework concepts use different terminology than user concepts when deployed
-- [ ] Documentation clearly explains what's VibeSafe framework vs user content
-- [ ] Installation preserves user content while updating system files
-- [ ] Users can easily identify which files are theirs vs VibeSafe's
-- [ ] VibeSafe's dogfooding (its own CIPs, requirements) stays separate from user projects
-- [ ] Namespace collisions are prevented through naming conventions
+- [x] VibeSafe's internal resources use distinct names that don't collide with user conventions
+- [x] Framework concepts use different terminology than user concepts when deployed
+- [x] Documentation clearly explains what's VibeSafe framework vs user content
+- [x] Installation preserves user content while updating system files
+- [x] Users can easily identify which files are theirs vs VibeSafe's
+- [x] VibeSafe's dogfooding (its own CIPs, requirements) stays separate from user projects
+- [x] Namespace collisions are prevented through naming conventions
 
 ## Notes
 
@@ -51,16 +51,15 @@ This clarity protects user autonomy and reduces cognitive load.
    - User: `.venv/` (their choice)
    - No collision, clear separation
 
-2. **Tenets/Principles**:
-   - In VibeSafe repo: `tenets/vibesafe/` (VibeSafe's tenets)
-   - In user project cursor rules: `vibesafe-principles.mdc` (packaged as "principles")
-   - User's own: `tenets/projectname/` (their tenets)
-   - Clear distinction when deployed
+2. **Tenets**:
+   - In VibeSafe repo: `tenets/vibesafe/` (VibeSafe's tenets), which become agent rules only in VibeSafe's own repository
+   - In user projects: VibeSafe's tenets are not installed; framework guidance arrives as per-component prompts (`cip`, `backlog`, `requirements`, `tenets`, `vibesafe_general`)
+   - User's own: `tenets/projectname/` (their tenets), generated into `project_tenet_*` rules
+   - Clear distinction when deployed (a separate "principles" packaging was considered and dropped in CIP-0011's 2026-12-24 amendment)
 
 3. **Tools**:
-   - VibeSafe: `generate_vibesafe_principles.py` (framework tool)
-   - User: `combine_tenets.py` (user tool, also used by VibeSafe)
-   - Different purposes, clear separation
+   - `combine_tenets.py` turns a project's own tenets into rules, in VibeSafe and in user projects alike
+   - `whats-next` and the structure validator are framework tools that read user content but never rewrite it
 
 4. **File Classification**:
    - System files: Templates, scripts, generated files

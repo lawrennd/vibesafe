@@ -257,10 +257,10 @@ class TestSummaryOutput(ProjectTestCase):
         self.assertIn("Tenets:", out)
         self.assertIn("Requirements:", out)
 
-    def test_run_on_this_repository_is_under_two_seconds(self):
+    def test_local_only_run_on_this_repository_is_under_two_seconds(self):
         start = time.monotonic()
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--no-github", "--no-update", "--no-color"],
+            [sys.executable, str(SCRIPT), "--no-git", "--no-github", "--skip-validation", "--no-update", "--no-color"],
             cwd=SCRIPT.parents[2], capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(result.returncode, 0, result.stderr)

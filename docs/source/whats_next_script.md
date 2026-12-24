@@ -131,7 +131,7 @@ Overdue tenets get a next step to review them, mentioning any declared conflicts
 
 Reports requirements by status and the age, from `created`, of the oldest unaddressed requirement. Unaddressed means Proposed or Ready and listed in no CIP's `related_requirements`. Ready requirements that no CIP lists are named, with a next step to write a CIP for each. Unaddressed requirements older than 90 days get a next step to refine them, or set them to Deferred or Rejected.
 
-A local-only run (`--no-git --no-github --skip-validation --no-update`) is expected to finish in under two seconds; a test checks this on a small fixture project.
+A local-only run (`--no-git --no-github --skip-validation --no-update`) is expected to finish in under two seconds; tests check this on a small fixture project and on VibeSafe's own repository. A default run also runs the structure validator in a subprocess, which adds about half a second on an idle machine.
 
 ### GitHub Enrichment (optional)
 
