@@ -48,6 +48,7 @@ Each CIP can have one of the following statuses:
 - [CIP-001E](./cip001E.md): Backlog-First Changes and Routing to the Owning Repository
 - [CIP-001F](./cip001F.md): Test Integrity and Coverage Gates
 - [CIP-0020](./cip0020.md): Sensitive-Content Guard for Planning Artifacts
+- [CIP-0021](./cip0021.md): Versioned Releases and Installs
 
 ## Creating a Good CIP
 
