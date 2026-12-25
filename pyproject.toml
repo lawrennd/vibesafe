@@ -4,7 +4,7 @@ build-backend = "poetry.core.masonry.api"
 
 [tool.poetry]
 name = "vibesafe"
-version = "0.1.0"
+version = "0.2.0"
 description = "Standardized project management practices for consistent development"
 authors = ["Neil Lawrence <example@example.com>"]
 license = "MIT"
@@ -48,4 +48,4 @@ warn_unused_configs = true
 
 [tool.sphinx]
 version = "7.0"
-release = "0.1.0" 
+release = "0.2.0" 

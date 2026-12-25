@@ -11,8 +11,8 @@ sys.path.insert(0, os.path.abspath('../..'))
 project = 'VibeSafe'
 copyright = f'{datetime.now().year}, Neil Lawrence'
 author = 'Neil Lawrence'
-version = '0.1.0'
-release = '0.1.0'
+version = '0.2.0'
+release = '0.2.0'
 
 # General configuration
 extensions = [
