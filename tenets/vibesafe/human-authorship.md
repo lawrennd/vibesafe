@@ -3,6 +3,7 @@ id: "human-authorship"
 title: "Human Authorship and Accountability"
 status: "Active"
 created: "2026-01-10"
+last_updated: "2026-01-13"
 last_reviewed: "2026-01-10"
 review_frequency: "Annual"
 conflicts_with: ["simplicity-of-use"]

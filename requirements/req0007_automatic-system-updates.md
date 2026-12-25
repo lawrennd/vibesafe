@@ -1,13 +1,15 @@
 ---
 created: '2026-01-03'
 id: '0007'
-last_updated: '2026-01-03'
+last_updated: '2026-12-24'
 priority: High
-related_tenets: []
+related_tenets:
+- simplicity-of-use
+- user-autonomy
 stakeholders:
 - vibesafe-users
 - existing-projects
-status: Ready
+status: Implemented
 tags:
 - installation
 - updates
@@ -32,15 +34,15 @@ Users shouldn't need to manually update templates or cursor rules when VibeSafe 
 
 ## Acceptance Criteria
 
-- [ ] Running install script updates all VibeSafe system files to latest versions
-- [ ] User content is never overwritten or deleted
-- [ ] Deprecated structures trigger automatic migration (with user notification)
-- [ ] Migration is idempotent (safe to run multiple times)
+- [x] Running install script updates all VibeSafe system files to latest versions
+- [x] User content is never overwritten or deleted
+- [x] Deprecated structures are detected, and users are notified and pointed to a migration guide
+- [x] Installation is idempotent (safe to run multiple times)
 - [ ] Clear messages explain what was updated and why
-- [ ] Rollback is possible if migration fails
-- [ ] Migration preserves all metadata and relationships
-- [ ] Post-migration validation ensures nothing broken
-- [ ] Documentation explains what happens during install/update
+- [ ] Rollback is possible if an update fails
+- [x] Deprecated structures are left intact until the user migrates them, so no metadata or relationships are lost
+- [x] Post-install validation ensures nothing broken
+- [x] Documentation explains what happens during install/update
 
 ## Notes
 
@@ -65,3 +67,11 @@ When users update VibeSafe after CIP-0011 implementation:
 - Clear: Communicate what changed
 
 This requirement ensures VibeSafe can evolve without abandoning existing users.
+
+**Status (2026-12-24)**: Implemented. Tested on scratch projects: reinstalling kept the project README, user tenets and requirements, a custom rule, and user text in `CLAUDE.md` (fixed in PR #14), and a second reinstall changed nothing. The structure validator runs after each install.
+
+The migration criteria were amended to match CIP-0011's decision: `ai-requirements/` is detected and left intact, with a pointer to the migration guide, rather than migrated automatically.
+
+Two criteria stay open:
+- *Messages*: the installer reports in general terms ("System files updated") and does not list what changed.
+- *Rollback*: only pre-marker `CLAUDE.md` and `AGENTS.md` files are backed up (`*.pre-vibesafe-markers`).

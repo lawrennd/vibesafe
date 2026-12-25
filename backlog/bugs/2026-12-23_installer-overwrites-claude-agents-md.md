@@ -1,10 +1,11 @@
 ---
 id: "2026-12-23_installer-overwrites-claude-agents-md"
 title: "Installer overwrites user-written CLAUDE.md, AGENTS.md and Copilot instructions"
-status: "In Progress"
+status: "Completed"
+github_prs: [14]
 priority: "High"
 created: "2026-12-23"
-last_updated: "2026-12-23"
+last_updated: "2026-12-24"
 category: "bugs"
 related_cips: ["000E", "0012"]
 owner: "Neil Lawrence"
@@ -43,7 +44,7 @@ and the text is gone.
 - [x] Damaged markers cause a warning and leave the file unchanged
 - [x] Symlinked (`CLAUDE.md` -> `AGENTS.md`) and CRLF files are handled
 - [x] Tests cover all three files and fail against the old installer
-- [ ] Fix reviewed and merged
+- [x] Fix reviewed and merged (PR #14, 2026-12-23)
 
 ## Implementation Notes
 
@@ -69,3 +70,7 @@ proposes the longer-term answer.
 
 Found while reviewing Claude Code and Codex support. Fix and six tests written on
 branch `cip001b-claude-codex-setup`; the full installer suite passes (52 tests).
+
+### 2026-12-24
+
+Completed: the fix merged in PR #14 on 2026-12-23. Re-tested on a scratch project: user text in `CLAUDE.md` survives reinstall, with VibeSafe content in the managed section.

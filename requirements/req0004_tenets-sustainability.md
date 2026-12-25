@@ -3,7 +3,10 @@ created: '2026-01-03'
 id: '0004'
 last_updated: '2026-12-24'
 priority: Medium
-related_tenets: []
+related_tenets:
+- documentation-as-code
+- shared-information-landmarks
+- simplicity-of-use
 stakeholders:
 - project-teams
 - maintainers
@@ -56,3 +59,10 @@ When we violate a tenet, document:
 - Was it justified (tenet needs update) or mistake (recommit to tenet)?
 
 This creates feedback loop for tenet improvement.
+
+**Validation (2026-12-24, CIP-0011)**: Validated, with three criteria only partly met:
+- *Conflicts* are detected only when declared in `conflicts_with`; undeclared conflicts are not found.
+- *Usage tracking* counts only `related_tenets` citations in requirements, not tenet mentions in CIPs, and several requirements still cite no tenets.
+- *Deviations* are covered by a review checklist question; there is no field or log for recording them as they happen.
+
+The 10-15 minute review time is the design target, not a measured figure.

@@ -1,7 +1,7 @@
 ---
 created: '2026-01-03'
 id: '0002'
-last_updated: '2026-01-09'
+last_updated: '2026-12-24'
 priority: High
 related_tenets:
   - simplicity-of-use
@@ -10,7 +10,7 @@ stakeholders:
 - developers
 - product-managers
 - non-technical-users
-status: Ready
+status: Implemented
 tags:
 - requirements
 - simplicity
@@ -32,13 +32,13 @@ Above all, the framework should align with VibeSafe's core principle: simplicity
 ## Acceptance Criteria
 
 - [ ] New users can create their first requirement in under 5 minutes
-- [ ] Directory structure is self-explanatory (no extensive documentation needed)
-- [ ] Simple projects can use flat structure without categorization overhead
-- [ ] Complex projects can optionally categorize without added complexity
-- [ ] Requirements format is concise (YAML + description + acceptance criteria)
-- [ ] Clear decision rules: requirement vs CIP vs backlog task
+- [x] Directory structure is self-explanatory (no extensive documentation needed)
+- [x] Simple projects can use flat structure without categorization overhead
+- [x] Complex projects can optionally categorize without added complexity
+- [x] Requirements format is concise (YAML + description + acceptance criteria)
+- [x] Clear decision rules: requirement vs CIP vs backlog task
 - [ ] Framework doesn't include unused subdirectories or structure
-- [ ] Migration path exists for projects using old framework
+- [x] Migration path exists for projects using old framework
 
 ## Notes
 
@@ -55,3 +55,9 @@ Above all, the framework should align with VibeSafe's core principle: simplicity
 - Simple need → Requirement
 - Need design thinking → CIP
 - Ready to do → Backlog task
+
+**Status (2026-12-24)**: Implemented through CIP-0011. A fresh install creates a flat `requirements/` containing only `README.md` and `requirement_template.md`, and `ai-requirements/` has a deprecation notice and migration guide.
+
+Two criteria stay open:
+- *Under 5 minutes*: this is a design target, not yet timed with a new user.
+- *No unused structure*: the installer still writes a project README that points to `ai-requirements/`, and its offline fallback still creates that directory (`backlog/bugs/2026-12-24_installer-advertises-ai-requirements.md`).

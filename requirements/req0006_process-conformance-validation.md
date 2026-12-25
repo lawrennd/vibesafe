@@ -1,7 +1,7 @@
 ---
 created: '2026-01-03'
 id: '0006'
-last_updated: '2026-01-03'
+last_updated: '2026-12-24'
 priority: High
 related_tenets:
 - validation-led-development
@@ -31,12 +31,12 @@ By validating our own conformance, we demonstrate VibeSafe's principles in actio
 ## Acceptance Criteria
 
 - [ ] Script validates YAML frontmatter in all component types
-- [ ] Script validates cross-references (requirements ↔ CIPs ↔ backlog)
+- [x] Script validates cross-references (requirements ↔ CIPs ↔ backlog)
 - [ ] Script warns if requirements appear to describe implementation (HOW not WHAT)
 - [ ] Script checks status consistency across related components
-- [ ] Script validates required fields are present
-- [ ] Validation errors provide clear, actionable feedback
-- [ ] Script runs in < 5 seconds for VibeSafe repository
+- [x] Script validates required fields are present
+- [x] Validation errors provide clear, actionable feedback
+- [x] Script runs in < 5 seconds for VibeSafe repository
 - [ ] Script can run as pre-commit hook or in CI
 - [ ] Documentation explains what each validation checks and why
 
@@ -67,3 +67,12 @@ By validating our own conformance, we demonstrate VibeSafe's principles in actio
 **False Positives OK**: Better to warn and let humans judge than miss actual issues.
 
 **Dogfooding**: This requirement itself will be validated by the script we build!
+
+**Status (2026-12-24)**: Stays Ready. CIP-0011 built `validate_vibesafe_structure.py`, which meets the cross-reference, required-field, feedback and speed criteria (0.54 s on VibeSafe). Five criteria remain open:
+- *All component types*: CoE frontmatter is not validated.
+- *WHAT vs HOW heuristic*: not built.
+- *Status consistency*: not built. This is the check that would have flagged five Ready requirements listed by a Closed CIP.
+- *Pre-commit or CI*: a manually installed pre-commit hook works only in VibeSafe's own repository, and no CI workflow runs the validator (`backlog/infrastructure/2026-12-24_validator-in-ci.md`).
+- *Documentation*: the schema doc lists 6 checks, without reasons; the validator now runs about 14.
+
+The remaining work needs its own CIP. CIP-0011 lists this requirement, but CIP-0011 is Closed.

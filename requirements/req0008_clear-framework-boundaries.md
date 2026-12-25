@@ -9,7 +9,7 @@ stakeholders:
 - vibesafe-users
 - developers
 - ai-assistants
-status: Validated
+status: Implemented
 tags:
 - user-experience
 - clarity
@@ -75,3 +75,9 @@ This clarity protects user autonomy and reduces cognitive load.
 **Related:**
 - WHY: user-autonomy tenet (respect users' freedom)
 - HOW: CIP-0011 implements through namespace separation, naming conventions
+
+**Validation (2026-12-24)**: Not validated; stays Implemented.
+- *Installation preserves user content* is met: since PR #14, user-written `CLAUDE.md`, `AGENTS.md` and Copilot instructions keep their content, and VibeSafe writes only a marked managed section (re-tested on a scratch project).
+- *Namespace collisions* are only partly prevented: generated rules whose source no longer exists (for example a `project_tenet_*.mdc` with no tenet, or the retired `requirements_rule.*`) survive reinstall and load into agent context as "Unknown" tenets (`backlog/bugs/2026-12-24_orphaned-generated-rules.md`).
+
+Re-validate when that bug is Completed.

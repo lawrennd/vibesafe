@@ -59,3 +59,9 @@ Intelligent recommendations based on project state would help users prioritize w
 **Quick vs Deep**:
 - Quick: Current work (what's next?)
 - Deep: Full analysis (where are we? what's next? any issues?)
+
+**Validation (2026-12-24, CIP-0011)**: Validated, with these limits:
+- *Speed*: a local run takes about 0.85 s, but a default run with GitHub enrichment (CIP-001A) took 6.3-6.5 s on VibeSafe's own repository, because lookups are network calls cached for one run only. `--no-github` restores the local timing.
+- *Quick status*: `--quiet` shows only next steps, but on VibeSafe that is still about 23 lines.
+- *Coverage*: a requirement listed by any CIP counts as addressed, including Closed CIPs, so a Ready requirement left behind by a closed CIP is not flagged (backlog task `2026-12-24_closed-cip-requirement-coverage`).
+- *Tenet usage* has the same limit as REQ-0004: only requirement citations are counted.

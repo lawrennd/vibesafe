@@ -87,6 +87,7 @@ id: "simplicity-of-use"        # kebab-case
 title: "Simplicity at All Levels"
 status: "Active"               # Active, Under Review, Archived
 created: "2025-05-05"
+last_updated: "2026-01-03"
 last_reviewed: "2026-01-03"
 review_frequency: "Annual"     # Annual, Quarterly, Monthly
 conflicts_with: []             # Optional: Other tenet IDs that conflict

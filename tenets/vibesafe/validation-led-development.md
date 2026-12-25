@@ -3,6 +3,7 @@ id: "validation-led-development"
 title: "Build Verification Before Implementation"
 status: "Active"
 created: "2026-01-03"
+last_updated: "2026-01-03"
 last_reviewed: "2026-01-03"
 review_frequency: "Annual"
 conflicts_with: []
