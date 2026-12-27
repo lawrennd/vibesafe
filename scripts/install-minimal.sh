@@ -472,6 +472,10 @@ EOF
 
   cat << 'EOF'
 
+# Requirements system files
+requirements/README.md
+requirements/requirement_template.md
+
 # AI-Requirements framework (VibeSafe-managed)
 ai-requirements/README.md
 ai-requirements/requirement_template.md
