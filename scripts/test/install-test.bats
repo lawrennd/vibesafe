@@ -996,6 +996,33 @@ install_all_platforms() {
   rm -rf "$shared_venv"
 }
 
+@test "Generated .gitignore covers requirements system files but not user requirements" {
+  git init -q -b main
+  VIBESAFE_SKIP_CLONE=true VIBESAFE_TEMPLATES_DIR="$ORIGINAL_DIR" VIBESAFE_INSTALL_WHATS_NEXT=false bash "$INSTALL_SCRIPT"
+
+  # Every file the installer copies must be ignored, including future additions
+  local template
+  for template in "$ORIGINAL_DIR"/templates/requirements/*; do
+    [ -f "requirements/$(basename "$template")" ]
+    git check-ignore -q "requirements/$(basename "$template")"
+  done
+
+  echo "mine" > requirements/req0001_my-requirement.md
+  ! git check-ignore -q requirements/req0001_my-requirement.md || return 1
+}
+
+@test "Re-install adds missing requirements entries to an existing .gitignore once" {
+  git init -q -b main
+  printf '%s\n' "# VibeSafe System Files (Auto-added during installation)" "cip/README.md" > .gitignore
+
+  for _ in 1 2; do
+    VIBESAFE_SKIP_CLONE=true VIBESAFE_TEMPLATES_DIR="$ORIGINAL_DIR" VIBESAFE_INSTALL_WHATS_NEXT=false bash "$INSTALL_SCRIPT"
+  done
+
+  [ "$(grep -Fxc "requirements/README.md" .gitignore)" -eq 1 ]
+  [ "$(grep -Fxc "requirements/requirement_template.md" .gitignore)" -eq 1 ]
+}
+
 @test "CIP-001C: Pre-commit hook in a worktree uses main checkout .venv-vibesafe before poetry" {
   mkdir -p main-repo/templates/scripts fakebin
   git -C main-repo init -q -b main
